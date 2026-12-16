@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>L1nkO.PersonaRenamer</AssemblyName>
+    <RootNamespace>L1nkO.PersonaRenamer</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <Deterministic>true</Deterministic>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GameBuildDir Condition="'$(GameBuildDir)' == ''">E:\steam\steamapps\common\幼神 Demo\Build</GameBuildDir>
+    <ManagedDir>$(GameBuildDir)\Aistalt_Data\Managed</ManagedDir>
+    <HarmonyDllPath Condition="'$(HarmonyDllPath)' == ''">$(GameBuildDir)\BepInEx\core\0Harmony.dll</HarmonyDllPath>
+    <ModOutputDir>$(MSBuildProjectDirectory)\..\..\mods\L1nkO MoD\Plugins</ModOutputDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Aistalt.PluginAPI">
+      <HintPath>$(ManagedDir)\Aistalt.PluginAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="InfantGod">
+      <HintPath>$(ManagedDir)\InfantGod.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="FairyGUI">
+      <HintPath>$(ManagedDir)\FairyGUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="I2.Localization">
+      <HintPath>$(ManagedDir)\I2.Localization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(ManagedDir)\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(ManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(HarmonyDllPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="DeployToModFolder" AfterTargets="Build">
+    <MakeDir Directories="$(ModOutputDir);$(ModOutputDir)\lib" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModOutputDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(HarmonyDllPath)" DestinationFolder="$(ModOutputDir)\lib" SkipUnchangedFiles="true" Condition="Exists('$(HarmonyDllPath)')" />
+  </Target>
+</Project>

@@ -1,0 +1,28 @@
+// ============================================================
+// L1nkO MoD — Day8 接管骨架
+// 说明：
+//   1. 原版 Day8.yarn 的 Welcome_Node 使用 subtitle: Auto_4895763dfa
+//   2. 保持相同 title + subtitle + when 条件，且 mod.json loadOrder > 0，
+//      即可在不改动 MyMod 的前提下覆盖 Demo 结束节点。
+//   3. 控制台快速测试：Shift+~ 输入 jump L1nkO_Day8_Test
+// ============================================================
+
+title: Welcome_Node
+subtitle: Auto_4895763dfa
+when: $Today == 8
+---
+Aistalt: 监督，Day8 续写链路已由 L1nkO MoD 接管。 #Tech #state:Idle
+Aistalt: 已跳过 Demo 结束节点，等待填入 Day8 正式早间剧情。 #Empathy #state:Happy
+<<detour Aistalt_Day>>
+===
+
+
+title: L1nkO_Day8_Test
+when: always
+tags: #reach #L1nkOMoD
+---
+<<AddNPC Aistalt>>
+Aistalt: [L1nkO MoD 冒烟测试] 脚本加载成功！当前天数：{$Today}。 #Tech #state:Idle
+Aistalt: 接下来可以在此挂接 Day8 正式剧本与新角色连线。 #Kitsch #state:Idol_1
+<<RemoveNPC Aistalt>>
+===
