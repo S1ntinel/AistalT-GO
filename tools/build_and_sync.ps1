@@ -78,9 +78,9 @@ Copy-Item -LiteralPath $harmony -Destination (Join-Path $outLibDir "0Harmony.dll
 
 Write-Host "[3/3] Syncing mods\L1nkO MoD -> $targetMod"
 New-Item -ItemType Directory -Force -Path $targetMod | Out-Null
-& robocopy $sourceMod $targetMod /E /XF ".gitkeep" "*.bak" "*.tmp" /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+& robocopy $sourceMod $targetMod /E /R:1 /W:1 /XF ".gitkeep" "*.bak" "*.tmp" /NFL /NDL /NJH /NJS /NC /NS | Out-Null
 if ($LASTEXITCODE -ge 8) {
-    throw "robocopy failed (exit=$LASTEXITCODE)"
+    throw "robocopy failed (exit=$LASTEXITCODE) — if Aistalt.exe is running, close the game first and re-run."
 }
 
 Write-Host "[OK] Build & sync succeeded:"

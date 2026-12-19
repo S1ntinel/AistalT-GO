@@ -27,6 +27,7 @@ $args = @(
     $SourceDir,
     $TargetDir
 ) + $modeArgs + @(
+    "/R:1", "/W:1",
     "/XF", ".gitkeep", "*.bak", "*.tmp",
     "/NFL", "/NDL", "/NJH", "/NJS", "/NC", "/NS"
 )
@@ -34,7 +35,8 @@ $args = @(
 & robocopy @args | Out-Null
 $code = $LASTEXITCODE
 if ($code -ge 8) {
-    throw "robocopy 同步失败，退出码: $code"
+    throw "robocopy 同步失败，退出码: $code（如游戏 Aistalt.exe 正在运行，请先关闭游戏再同步）"
 }
 
 Write-Host "[OK] 已同步 L1nkO MoD -> $TargetDir (robocopy code=$code)"
+exit 0

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading;
 using FairyGUI;
 using UnityEngine;
 
@@ -10,22 +9,9 @@ namespace L1nkO.PersonaRenamer
     public static class SettingsPanelInjector
     {
         private const string RowName = "L1nkO_PersonaRenameRow";
-        private const float RowHeight = 52f;
-        private const float ShiftAmount = 60f;
 
-        private static readonly Dictionary<string, Texture2D> IconCache = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
-        private static WeakReference<GComponent> _activeRowRef;
-        private static volatile bool _pendingRefresh;
-
-        public static void PollRefreshOnMainThread()
-        {
-            if (!_pendingRefresh) return;
-            _pendingRefresh = false;
-            if (_activeRowRef != null && _activeRowRef.TryGetTarget(out var row) && row != null && !row.isDisposed)
-            {
-                RefreshRowInputs(row);
-            }
-        }
+        private static readonly Dictionary<string, Texture2D> IconCache =
+            new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
 
         public static void TryInject(GComponent panel, Action<string> log)
         {
@@ -45,93 +31,130 @@ namespace L1nkO.PersonaRenamer
                 var existing = container.GetChild(RowName) as GComponent;
                 if (existing != null)
                 {
-                    _activeRowRef = new WeakReference<GComponent>(existing);
                     RefreshRowInputs(existing);
                     return;
                 }
 
-                // 寻找左侧标题样本（与“主播模式”同行或与“屏蔽词表”同行的文本）
+                // 读取原版控件几何与字体参数，按当前设计分辨率自适应
                 var streamerLabel = FindRowLabel(container, streamerSwitch);
                 var optionLabel = FindRowLabel(container, streamerOption);
                 var sampleLabel = streamerLabel ?? optionLabel;
-                var showcaseObj = FindChildRecursive(container, "ShowcaseText");
+                var showcaseBg = FindChildRecursive(container, "BG_ShowCase");
+                var gameplayGroup = streamerSwitch.group ?? (container.GetChild("Gameplay") as GGroup);
 
-                float leftX = sampleLabel != null ? sampleLabel.x : (streamerSwitch.x - 320f);
-                float rightEdge = Math.Max(streamerOption.x + streamerOption.width, streamerSwitch.x + streamerSwitch.width);
-                if (showcaseObj != null)
-                {
-                    rightEdge = Math.Max(rightEdge, showcaseObj.x + showcaseObj.width);
-                }
+                string fontName = sampleLabel != null ? sampleLabel.textFormat.font : null;
+                int baseFontSize = (sampleLabel != null && sampleLabel.textFormat.size > 0) ? sampleLabel.textFormat.size : 34;
+                Color textColor = sampleLabel != null ? sampleLabel.textFormat.color : new Color(0.18f, 0.18f, 0.18f, 1f);
 
-                // 与 Btn_StreamerOption 同页的下方控件整体下移，腾出插入行空间
-                ShiftLowerControls(container, streamerOption, ShiftAmount);
+                // 左右边界严格对齐「主播模式 / 屏蔽词表」正文主列，绝不以超宽背景图算右边缘
+                float leftX = sampleLabel != null ? sampleLabel.x : (streamerSwitch.x - 420f);
+                float rightEdge = Math.Max(streamerSwitch.x + streamerSwitch.width, streamerOption.x + streamerOption.width);
 
-                // 构建整行容器
-                float rowY = streamerSwitch.y + streamerSwitch.height + 14f;
-                float rowWidth = Math.Max(520f, rightEdge - leftX);
+                // 防止在异常分辨率下超出面板外框
+                float panelMaxRight = container.width > 200f ? container.width - 120f : rightEdge;
+                rightEdge = Math.Min(rightEdge, panelMaxRight);
+
+                float rowWidth = Math.Max(680f, rightEdge - leftX);
+                float controlH = Mathf.Clamp(streamerSwitch.height > 10f ? streamerSwitch.height : 50f, 44f, 58f);
+                float rowH = controlH + 8f;
+
+                // 计算合理下移量，让「主播模式 → 人格名称 → 屏蔽词表」三行等距，同时避免预览框撞底边
+                float origGap = Math.Max(64f, streamerOption.y - streamerSwitch.y);
+                float shiftY = Mathf.Clamp(origGap * 0.85f, controlH + 22f, 92f);
+                ShiftLowerControls(container, streamerOption, gameplayGroup, shiftY);
+
+                // 将新增行放在「主播模式」与下移后的「屏蔽词表」正中
+                float swBottom = streamerSwitch.y + streamerSwitch.height;
+                float optTop = streamerOption.y;
+                float rowY = swBottom + Math.Max(8f, (optTop - swBottom - rowH) * 0.5f);
+
                 var row = new GComponent
                 {
                     name = RowName,
                     x = leftX,
                     y = rowY,
                     width = rowWidth,
-                    height = RowHeight
+                    height = rowH
                 };
 
-                CopyDisplayGear(streamerOption, row);
+                // 仅跟随 Gameplay 标签页显示，不受主播模式开关 IsStreamer 影响
+                if (gameplayGroup != null)
+                {
+                    row.group = gameplayGroup;
+                }
+                else
+                {
+                    CopyDisplayGear(streamerSwitch, row);
+                }
 
-                string fontName = sampleLabel != null ? sampleLabel.textFormat.font : null;
-                int fontSize = sampleLabel != null && sampleLabel.textFormat.size > 0 ? sampleLabel.textFormat.size : 20;
-                Color textColor = sampleLabel != null ? sampleLabel.textFormat.color : new Color(0.18f, 0.18f, 0.18f, 1f);
+                // 1. 左侧标签（按当前语言本地化并自适应宽/字号，绝不裁切）
+                string titleText = PersonaNameStore.GetSettingsRowTitle();
+                string resetLabel = PersonaNameStore.GetSettingsResetLabel();
+                int btnFontSize = Mathf.Clamp((int)Math.Round(baseFontSize * 0.72f), 18, 28);
 
-                // 左侧标签
+                float estTitleW = EstimateTextWidth(titleText, baseFontSize) + 14f;
+                float titleW = Mathf.Clamp(Math.Max(baseFontSize * 4.6f, estTitleW), 148f, rowWidth * 0.28f);
+                int titleFontSize = FitFontSize(titleText, titleW - 8f, baseFontSize, 18);
+
                 var titleField = new GTextField
                 {
                     name = "Lbl_PersonaTitle",
                     x = 0f,
-                    y = (RowHeight - 30f) * 0.5f,
-                    width = 128f,
-                    height = 30f,
-                    autoSize = AutoSizeType.None,
+                    y = 0f,
+                    width = titleW,
+                    height = rowH,
+                    autoSize = AutoSizeType.Shrink,
+                    singleLine = true,
+                    align = AlignType.Left,
                     verticalAlign = VertAlignType.Middle,
-                    text = "人格名称"
+                    text = titleText
                 };
                 var tf = titleField.textFormat;
                 if (!string.IsNullOrEmpty(fontName)) tf.font = fontName;
-                tf.size = fontSize;
+                tf.size = titleFontSize;
                 tf.color = textColor;
                 titleField.textFormat = tf;
                 row.AddChild(titleField);
 
-                // 右侧：4 组 [头像 + 命名框] + [安全弹窗编辑] + [重置]
-                float actionAreaWidth = 96f;
-                float slotsStartX = 128f;
-                float slotsTotalWidth = Math.Max(300f, rowWidth - slotsStartX - actionAreaWidth - 8f);
-                float slotGap = 8f;
-                float slotWidth = (slotsTotalWidth - slotGap * 3f) / 4f;
-                float iconSize = 32f;
+                // 2. 右侧：[4 组 头像+命名框] + [重置] 像素按钮（全程游戏内静默操作，无外部弹窗）
+                float estResetW = EstimateTextWidth(resetLabel, btnFontSize) + 24f;
+                float resetW = Mathf.Clamp(Math.Max(baseFontSize * 2.3f, estResetW), 68f, 148f);
+                int resetFontSize = FitFontSize(resetLabel, resetW - 12f, btnFontSize, 14);
+                float resetGap = 10f;
+                float slotsStartX = titleW + 10f;
+                float slotsTotalW = Math.Max(360f, rowWidth - slotsStartX - resetW - resetGap);
+                float slotGap = 10f;
+                float slotW = (slotsTotalW - slotGap * 3f) / 4f;
+                float iconSize = Math.Min(controlH, Math.Max(38f, slotW * 0.30f));
+                float ctrlY = (rowH - controlH) * 0.5f;
+                float iconY = (rowH - iconSize) * 0.5f;
+                int inputFontSize = btnFontSize;
+
+                var borderCol = new Color(0.18f, 0.18f, 0.18f, 1f);
+                var iconFillCol = new Color(0.86f, 0.84f, 0.74f, 1f);
+                var inputFillCol = new Color(0.95f, 0.93f, 0.85f, 1f);
+                var focusFillCol = new Color(0.99f, 0.98f, 0.92f, 1f);
 
                 for (int i = 0; i < PersonaNameStore.Slots.Length; i++)
                 {
                     var slot = PersonaNameStore.Slots[i];
-                    float sx = slotsStartX + i * (slotWidth + slotGap);
-                    float sy = (RowHeight - iconSize) * 0.5f;
+                    float sx = slotsStartX + i * (slotW + slotGap);
 
                     // 头像底框
                     var iconBg = new GGraph();
-                    iconBg.SetXY(sx, sy);
+                    iconBg.SetXY(sx, iconY);
                     iconBg.SetSize(iconSize, iconSize);
-                    iconBg.DrawRect(iconSize, iconSize, 2, new Color(0.20f, 0.20f, 0.20f, 1f), new Color(0.86f, 0.84f, 0.74f, 1f));
+                    iconBg.DrawRect(iconSize, iconSize, 2, borderCol, iconFillCol);
                     row.AddChild(iconBg);
 
                     // 人格头像
                     var loader = new GLoader
                     {
                         name = "Icon_" + slot.TechName,
-                        x = sx + 2f,
-                        y = sy + 2f,
-                        width = iconSize - 4f,
-                        height = iconSize - 4f,
+                        x = sx + 3f,
+                        y = iconY + 3f,
+                        width = iconSize - 6f,
+                        height = iconSize - 6f,
                         fill = FillType.Scale,
                         align = AlignType.Center,
                         verticalAlign = VertAlignType.Middle
@@ -143,60 +166,75 @@ namespace L1nkO.PersonaRenamer
                     }
                     row.AddChild(loader);
 
-                    // 输入框背景
+                    // 命名输入框底框
                     float inputX = sx + iconSize + 4f;
-                    float inputW = Math.Max(46f, slotWidth - iconSize - 4f);
+                    float inputW = Math.Max(70f, slotW - iconSize - 4f);
                     var inputBg = new GGraph();
-                    inputBg.SetXY(inputX, sy);
-                    inputBg.SetSize(inputW, iconSize);
-                    inputBg.DrawRect(inputW, iconSize, 2, new Color(0.20f, 0.20f, 0.20f, 1f), new Color(0.95f, 0.93f, 0.84f, 1f));
+                    inputBg.SetXY(inputX, ctrlY);
+                    inputBg.SetSize(inputW, controlH);
+                    inputBg.DrawRect(inputW, controlH, 2, borderCol, inputFillCol);
                     row.AddChild(inputBg);
 
-                    // 命名输入框
+                    // 命名输入框（垂直留足行高，居中显示不裁字）
                     var input = new GTextInput
                     {
                         name = "Input_" + slot.TechName,
-                        x = inputX + 4f,
-                        y = sy + 2f,
-                        width = inputW - 8f,
-                        height = iconSize - 4f,
+                        x = inputX + 6f,
+                        y = ctrlY + 2f,
+                        width = inputW - 12f,
+                        height = controlH - 4f,
                         autoSize = AutoSizeType.None,
                         singleLine = true,
-                        maxLength = 12,
+                        maxLength = 10,
+                        align = AlignType.Left,
                         verticalAlign = VertAlignType.Middle,
-                        promptText = slot.DefaultZhName,
+                        promptText = PersonaNameStore.GetDefaultPersonaName(slot.Index),
                         text = PersonaNameStore.GetCustomName(slot.TechName)
                     };
                     var itf = input.textFormat;
                     if (!string.IsNullOrEmpty(fontName)) itf.font = fontName;
-                    itf.size = Math.Max(14, fontSize - 3);
+                    itf.size = inputFontSize;
                     itf.color = new Color(0.12f, 0.12f, 0.12f, 1f);
                     input.textFormat = itf;
 
                     string capturedTech = slot.TechName;
+                    GGraph capturedBg = inputBg;
+                    float capturedW = inputW;
+                    float capturedH = controlH;
+
+                    input.onFocusIn.Add(() =>
+                    {
+                        capturedBg.DrawRect(capturedW, capturedH, 2, new Color(0.82f, 0.44f, 0.16f, 1f), focusFillCol);
+                    });
+                    input.onChanged.Add(() =>
+                    {
+                        // 实时静默更新内存映射（不频繁刷盘）
+                        PersonaNameStore.SetCustomName(capturedTech, input.text, persistToDisk: false);
+                    });
                     input.onFocusOut.Add(() =>
                     {
-                        PersonaNameStore.SetCustomName(capturedTech, input.text);
+                        capturedBg.DrawRect(capturedW, capturedH, 2, borderCol, inputFillCol);
+                        PersonaNameStore.SetCustomName(capturedTech, input.text, persistToDisk: true);
                     });
                     input.onSubmit.Add(() =>
                     {
-                        PersonaNameStore.SetCustomName(capturedTech, input.text);
+                        PersonaNameStore.SetCustomName(capturedTech, input.text, persistToDisk: true);
+                        Stage.inst.focus = null;
                     });
                     row.AddChild(input);
                 }
 
-                // [改] 安全中文弹窗编辑按钮（绕过游戏主窗口第三方输入法闪退）
-                float btnY = (RowHeight - 32f) * 0.5f;
-                float editBtnX = slotsStartX + slotsTotalWidth + 8f;
-                var safeEditBtn = CreatePixelButton("Btn_SafeEdit", "中文", editBtnX, btnY, 46f, 32f, fontName, Math.Max(13, fontSize - 4));
-                safeEditBtn.onClick.Add(() =>
-                {
-                    OpenSafeWinFormsEditor(row, log);
-                });
-                row.AddChild(safeEditBtn);
-
-                // [重置] 按钮
-                var resetBtn = CreatePixelButton("Btn_ResetNames", "重置", editBtnX + 50f, btnY, 46f, 32f, fontName, Math.Max(13, fontSize - 4));
+                // 3. 最右侧 [重置] 像素按钮（严格贴齐 rightEdge）
+                float resetX = rowWidth - resetW;
+                var resetBtn = CreatePixelButton(
+                    "Btn_ResetNames",
+                    resetLabel,
+                    resetX,
+                    ctrlY,
+                    resetW,
+                    controlH,
+                    fontName,
+                    resetFontSize);
                 resetBtn.onClick.Add(() =>
                 {
                     PersonaNameStore.ResetAll();
@@ -204,9 +242,24 @@ namespace L1nkO.PersonaRenamer
                 });
                 row.AddChild(resetBtn);
 
-                container.AddChild(row);
-                _activeRowRef = new WeakReference<GComponent>(row);
-                log?.Invoke($"[SettingsInjector] 已注入自定义人格名称栏 (x={leftX:F0}, y={rowY:F0}, w={rowWidth:F0})。");
+                // 插在 Panel_ModManager 之下，避免遮挡 Mod 管理器弹窗
+                var modMgr = container.GetChild("Panel_ModManager");
+                if (modMgr != null)
+                {
+                    int idx = container.GetChildIndex(modMgr);
+                    container.AddChildAt(row, idx);
+                }
+                else
+                {
+                    container.AddChild(row);
+                }
+
+                log?.Invoke(
+                    $"[SettingsInjector] 已注入人格名称栏: row=({leftX:F0},{rowY:F0},{rowWidth:F0}x{rowH:F0}), " +
+                    $"sw=({streamerSwitch.x:F0},{streamerSwitch.y:F0},{streamerSwitch.width:F0}x{streamerSwitch.height:F0}), " +
+                    $"opt=({streamerOption.x:F0},{streamerOption.y:F0},{streamerOption.width:F0}x{streamerOption.height:F0}), " +
+                    $"lblFont={baseFontSize}, inputFont={inputFontSize}, shiftY={shiftY:F0}, " +
+                    $"showcase={(showcaseBg != null ? $"{showcaseBg.x:F0},{showcaseBg.y:F0},{showcaseBg.width:F0}x{showcaseBg.height:F0}" : "null")}");
             }
             catch (Exception ex)
             {
@@ -217,13 +270,46 @@ namespace L1nkO.PersonaRenamer
         public static void RefreshRowInputs(GComponent row)
         {
             if (row == null) return;
+
+            if (row.GetChild("Lbl_PersonaTitle") is GTextField titleLbl)
+            {
+                titleLbl.text = PersonaNameStore.GetSettingsRowTitle();
+            }
+
+            if (row.GetChild("Btn_ResetNames") is GComponent resetBtn &&
+                resetBtn.GetChild("Lbl_ResetText") is GTextField resetLbl)
+            {
+                resetLbl.text = PersonaNameStore.GetSettingsResetLabel();
+            }
+
             foreach (var slot in PersonaNameStore.Slots)
             {
                 if (row.GetChild("Input_" + slot.TechName) is GTextInput input)
                 {
+                    input.promptText = PersonaNameStore.GetDefaultPersonaName(slot.Index);
                     input.text = PersonaNameStore.GetCustomName(slot.TechName);
                 }
             }
+        }
+
+        private static float EstimateTextWidth(string text, int fontSize)
+        {
+            if (string.IsNullOrEmpty(text)) return 0f;
+            float units = 0f;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                units += c > 0x2E7F ? 1.05f : 0.62f;
+            }
+            return units * fontSize;
+        }
+
+        private static int FitFontSize(string text, float maxWidth, int preferredSize, int minSize)
+        {
+            float est = EstimateTextWidth(text, preferredSize);
+            if (est <= maxWidth || est <= 1f) return preferredSize;
+            int scaled = (int)Math.Floor(preferredSize * (maxWidth / est));
+            return Mathf.Clamp(scaled, minSize, preferredSize);
         }
 
         private static GComponent CreatePixelButton(string name, string label, float x, float y, float w, float h, string fontName, int fontSize)
@@ -238,18 +324,24 @@ namespace L1nkO.PersonaRenamer
                 touchable = true
             };
 
+            var borderCol = new Color(0.18f, 0.18f, 0.18f, 1f);
+            var normalCol = new Color(0.86f, 0.84f, 0.74f, 1f);
+            var hoverCol = new Color(0.94f, 0.78f, 0.44f, 1f);
+
             var bg = new GGraph();
             bg.SetSize(w, h);
-            bg.DrawRect(w, h, 2, new Color(0.20f, 0.20f, 0.20f, 1f), new Color(0.84f, 0.81f, 0.70f, 1f));
+            bg.DrawRect(w, h, 2, borderCol, normalCol);
             btn.AddChild(bg);
 
             var txt = new GTextField
             {
+                name = "Lbl_ResetText",
                 x = 0f,
                 y = 0f,
                 width = w,
                 height = h,
-                autoSize = AutoSizeType.None,
+                autoSize = AutoSizeType.Shrink,
+                singleLine = true,
                 align = AlignType.Center,
                 verticalAlign = VertAlignType.Middle,
                 text = label
@@ -261,110 +353,15 @@ namespace L1nkO.PersonaRenamer
             txt.textFormat = tf;
             btn.AddChild(txt);
 
-            btn.onRollOver.Add(() =>
-            {
-                bg.DrawRect(w, h, 2, new Color(0.12f, 0.12f, 0.12f, 1f), new Color(0.93f, 0.78f, 0.45f, 1f));
-            });
-            btn.onRollOut.Add(() =>
-            {
-                bg.DrawRect(w, h, 2, new Color(0.20f, 0.20f, 0.20f, 1f), new Color(0.84f, 0.81f, 0.70f, 1f));
-            });
+            btn.onRollOver.Add(() => bg.DrawRect(w, h, 2, borderCol, hoverCol));
+            btn.onRollOut.Add(() => bg.DrawRect(w, h, 2, borderCol, normalCol));
 
             return btn;
         }
 
-        private static void OpenSafeWinFormsEditor(GComponent row, Action<string> log)
+        private static void ShiftLowerControls(GComponent container, GObject anchorOption, GGroup gameplayGroup, float shiftY)
         {
-            // 启动独立操作系统进程打开原生 Win32 中文编辑窗，彻底与 Unity 主窗口 IME 物理隔离
-            string cfgPath = PersonaNameStore.ConfigPath;
-            if (string.IsNullOrEmpty(cfgPath)) return;
-
-            var t = new Thread(() =>
-            {
-                try
-                {
-                    string scriptPath = Path.Combine(Path.GetDirectoryName(cfgPath) ?? Path.GetTempPath(), "edit_persona_names.ps1");
-                    string psScript =
-@"param([string]$CfgPath)
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-$data = @{ Empathy=''; Tech=''; Troll=''; Kitsch='' }
-if (Test-Path -LiteralPath $CfgPath) {
-    try {
-        $j = Get-Content -LiteralPath $CfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        foreach ($k in @('Empathy','Tech','Troll','Kitsch')) {
-            if ($null -ne $j.$k) { $data[$k] = [string]$j.$k }
-        }
-    } catch {}
-}
-$form = New-Object System.Windows.Forms.Form
-$form.Text = 'L1nkO MoD - ' + [char]0x81EA + [char]0x5B9A + [char]0x4E49 + [char]0x4EBA + [char]0x683C + [char]0x540D + [char]0x79F0
-$form.Width = 420; $form.Height = 250
-$form.FormBorderStyle = 'FixedDialog'
-$form.StartPosition = 'CenterScreen'
-$form.MaximizeBox = $false; $form.MinimizeBox = $false; $form.TopMost = $true
-$defs = @(
-    @('Empathy', ([string][char]0x5171 + [char]0x60C5)),
-    @('Tech',    ([string][char]0x6280 + [char]0x672F)),
-    @('Troll',   ([string][char]0x952E + [char]0x653F)),
-    @('Kitsch',  ([string][char]0x5A9A + [char]0x4FD7))
-)
-$boxes = @{}
-for ($i = 0; $i -lt $defs.Count; $i++) {
-    $k = $defs[$i][0]; $zh = $defs[$i][1]; $y = 18 + $i * 38
-    $lbl = New-Object System.Windows.Forms.Label
-    $lbl.Text = ""$zh ($k):"" ; $lbl.Left = 18; $lbl.Top = $y + 4; $lbl.Width = 145
-    $tb = New-Object System.Windows.Forms.TextBox
-    $tb.Left = 168; $tb.Top = $y; $tb.Width = 215; $tb.MaxLength = 12; $tb.Text = $data[$k]
-    $boxes[$k] = $tb
-    $form.Controls.Add($lbl); $form.Controls.Add($tb)
-}
-$ok = New-Object System.Windows.Forms.Button
-$ok.Text = 'OK'; $ok.Left = 198; $ok.Top = 172; $ok.Width = 90; $ok.DialogResult = 'OK'
-$ca = New-Object System.Windows.Forms.Button
-$ca.Text = 'Cancel'; $ca.Left = 294; $ca.Top = 172; $ca.Width = 88; $ca.DialogResult = 'Cancel'
-$form.AcceptButton = $ok; $form.CancelButton = $ca
-$form.Controls.Add($ok); $form.Controls.Add($ca)
-if ($form.ShowDialog() -eq 'OK') {
-    $out = [ordered]@{
-        Empathy = $boxes['Empathy'].Text.Trim()
-        Tech    = $boxes['Tech'].Text.Trim()
-        Troll   = $boxes['Troll'].Text.Trim()
-        Kitsch  = $boxes['Kitsch'].Text.Trim()
-    }
-    $json = $out | ConvertTo-Json
-    [System.IO.File]::WriteAllText($CfgPath, $json, [System.Text.UTF8Encoding]::new($false))
-}
-";
-                    File.WriteAllText(scriptPath, psScript, new System.Text.UTF8Encoding(false));
-
-                    var psi = new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "powershell.exe",
-                        Arguments = $"-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{scriptPath}\" -CfgPath \"{cfgPath}\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-                    using (var proc = System.Diagnostics.Process.Start(psi))
-                    {
-                        proc?.WaitForExit();
-                    }
-
-                    PersonaNameStore.Reload();
-                    _pendingRefresh = true;
-                }
-                catch (Exception ex)
-                {
-                    log?.Invoke("[SettingsInjector] 安全编辑弹窗失败: " + ex.Message);
-                }
-            });
-            t.IsBackground = true;
-            t.Start();
-        }
-
-        private static void ShiftLowerControls(GComponent container, GObject anchorOption, float shiftY)
-        {
-            float thresholdY = anchorOption.y - 14f;
+            float thresholdY = anchorOption.y - 20f;
             var anchorGd = anchorOption.GetGear(0) as GearDisplay;
             var anchorCtrl = anchorGd != null ? anchorGd.controller : null;
             var anchorPages = anchorGd != null ? anchorGd.pages : null;
@@ -373,11 +370,16 @@ if ($form.ShowDialog() -eq 'OK') {
             for (int i = 0; i < count; i++)
             {
                 var child = container.GetChildAt(i);
-                if (child == null || child.name == RowName || child.name == "Btn_ReturntoHub") continue;
+                if (child == null || child is GGroup) continue;
+                if (child.name == RowName || child.name == "Btn_ReturntoHub" || child.name == "Panel_ModManager" || child.name == "bg") continue;
                 if (child.y < thresholdY) continue;
-                if (child.height > 260f) continue; // 不移动外框背景底板
+                if (child.height > 260f) continue;
 
-                if (anchorCtrl != null && !SharesDisplayPage(child, anchorCtrl, anchorPages))
+                if (gameplayGroup != null)
+                {
+                    if (child.group != gameplayGroup) continue;
+                }
+                else if (anchorCtrl != null && !SharesDisplayPage(child, anchorCtrl, anchorPages))
                 {
                     continue;
                 }
@@ -422,7 +424,7 @@ if ($form.ShowDialog() -eq 'OK') {
         private static GTextField FindRowLabel(GComponent container, GObject rightControl)
         {
             GTextField best = null;
-            float bestDy = 24f;
+            float bestDy = 36f;
             float centerY = rightControl.y + rightControl.height * 0.5f;
 
             for (int i = 0; i < container.numChildren; i++)

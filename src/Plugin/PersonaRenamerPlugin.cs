@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using Aistalt.Plugins;
@@ -7,6 +8,7 @@ using HarmonyLib;
 using I2.Loc;
 using InfantGod.Core;
 using InfantGod.Core.DialogueSystem;
+using InfantGod.Core.Localization;
 using InfantGod.Core.UI;
 
 namespace L1nkO.PersonaRenamer
@@ -25,7 +27,6 @@ namespace L1nkO.PersonaRenamer
         private static bool _resolverInstalled;
         private object _patchHandle;
         private IDisposable _consoleCmd;
-        private IDisposable _tickHandle;
 
         public void OnLoad(IPluginContext context)
         {
@@ -33,8 +34,9 @@ namespace L1nkO.PersonaRenamer
             EnsureHarmonyResolver();
 
             PersonaNameStore.Initialize(context.DataPath);
+            PersonaNameStore.Changed += StaticUiTextRewriter.RefreshAllTracked;
             _patchHandle = HarmonyBridge.Apply(context);
-            _tickHandle = context.RegisterTick(_ => SettingsPanelInjector.PollRefreshOnMainThread());
+            PrimaryDisplayAligner.EnsurePrimaryDisplay(msg => context.Log(msg));
 
             _consoleCmd = context.RegisterConsoleCommand(
                 "l1nko_names",
@@ -49,8 +51,9 @@ namespace L1nkO.PersonaRenamer
         {
             try
             {
-                _tickHandle?.Dispose();
-                _tickHandle = null;
+                PersonaNameStore.Changed -= StaticUiTextRewriter.RefreshAllTracked;
+                StaticUiTextRewriter.ClearTracking();
+                PrimaryDisplayAligner.Cleanup();
                 _consoleCmd?.Dispose();
                 _consoleCmd = null;
                 if (_patchHandle != null)
@@ -125,16 +128,33 @@ namespace L1nkO.PersonaRenamer
         private static class HarmonyBridge
         {
             private const string HarmonyId = "l1nko.infantgod.personarenamer";
+            private static readonly FieldInfo MainMenuSettingsPanelField =
+                typeof(FGUIMainMenuController).GetField("settingsPanelUI", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            private static readonly FieldInfo ChoosePersonalPanelField =
+                typeof(InfantGod.UI.Tutorial.ChoosePersonalTutorialController).GetField("choosePersonal", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            private static readonly FieldInfo MindMapWindowField =
+                typeof(InfantGod.UI.HexSystem.HexMindMapController).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
             public static object Apply(IPluginContext context)
             {
                 var harmony = new Harmony(HarmonyId);
 
+                // 1a. 局内桌面设置界面
                 PatchPostfix(harmony, context,
                     typeof(SettingsPanelRuntimeBinder),
                     "Bind",
                     new[] { typeof(GComponent), typeof(Action) },
                     nameof(OnSettingsPanelBindPostfix));
+
+                // 1b. 主菜单设置界面
+                PatchPostfix(harmony, context,
+                    typeof(FGUIMainMenuController),
+                    "SetupModButtonsAndController",
+                    Type.EmptyTypes,
+                    nameof(OnMainMenuSetupModButtonsPostfix));
+
+                // 若插件热重载时主菜单控制器已在场景中，立即补注一次
+                TryInjectExistingMainMenu(context);
 
                 PatchPostfix(harmony, context,
                     typeof(Attr),
@@ -166,7 +186,62 @@ namespace L1nkO.PersonaRenamer
                     new[] { typeof(string), typeof(string) },
                     nameof(OnFilterMarkupTextPostfix));
 
+                // 5. 对话选项按钮文本替换（绕过 StreamerModeService 的选项分支也一并覆盖）
+                PatchFirstByName(harmony, context,
+                    typeof(InfantGod.UI.WindowSystem.Windows.LiveStreamOptionManager),
+                    "GetOptionDisplayText",
+                    nameof(OnFilterMarkupTextPostfix));
+
+                // 6. Day1 选择人格界面（静态 .fui 文本 + GearText）
+                PatchFirstByName(harmony, context,
+                    typeof(InfantGod.UI.Tutorial.ChoosePersonalTutorialController),
+                    "BindToWindow",
+                    nameof(OnChoosePersonalBindPostfix),
+                    requireStringReturn: false);
+
+                // 7. AISTALT.exe 安装协议界面（顶部 4 Tab、右侧大标题与简介、筛选与合成面板）
+                var mindMapType = typeof(InfantGod.UI.HexSystem.HexMindMapController);
+                PatchFirstByName(harmony, context, mindMapType, "InitializeUI", nameof(OnMindMapUiPostfix), requireStringReturn: false);
+                PatchFirstByName(harmony, context, mindMapType, "RefreshMindMapInfo", nameof(OnMindMapUiPostfix), requireStringReturn: false);
+                PatchFirstByName(harmony, context, mindMapType, "RefreshAttributeList", nameof(OnMindMapUiPostfix), requireStringReturn: false);
+
+                // 8. FairyGUI 静态人格 UI 组件构建（覆盖全部 11 种语言的 Day1 初始化选择、脑图、检定、对话标签）
+                PatchPostfix(harmony, context,
+                    typeof(GComponent),
+                    "ConstructFromResource",
+                    new[] { typeof(List<GObject>), typeof(int) },
+                    nameof(OnGComponentConstructPostfix));
+
+                // 9. 多语言切换后刷新已追踪 UI
+                PatchFirstByName(harmony, context,
+                    typeof(LanguageManager),
+                    "SetFairyGUILanguage",
+                    nameof(OnLanguageChangedPostfix),
+                    requireStringReturn: false);
+
+                // 10. 显示设置初始化完成后对齐系统主显示器
+                PatchPostfix(harmony, context,
+                    typeof(DisplaySettingsManager),
+                    "ApplySavedSettings",
+                    Type.EmptyTypes,
+                    nameof(OnDisplayApplySavedSettingsPostfix));
+
+                LocalizationAndLayoutFixer.LanguageChanged(PersonaNameStore.GetCurrentLanguageCode());
+                SaveLoadStabilityFix.Install(harmony);
                 return harmony;
+            }
+
+            private static void PatchFirstByName(Harmony harmony, IPluginContext context, Type targetType, string methodName, string postfixMethodName, bool requireStringReturn = true)
+            {
+                foreach (var m in targetType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static))
+                {
+                    if (m.Name == methodName && (!requireStringReturn || m.ReturnType == typeof(string)))
+                    {
+                        harmony.Patch(m, postfix: new HarmonyMethod(typeof(HarmonyBridge), postfixMethodName));
+                        return;
+                    }
+                }
+                context?.LogWarning($"[L1nkO.PersonaRenamer] 未找到目标方法: {targetType.FullName}.{methodName}");
             }
 
             public static void Unpatch(object handle)
@@ -200,6 +275,32 @@ namespace L1nkO.PersonaRenamer
                 SettingsPanelInjector.TryInject(panel, msg => _context?.Log(msg));
             }
 
+            private static void OnMainMenuSetupModButtonsPostfix(FGUIMainMenuController __instance)
+            {
+                if (__instance == null || MainMenuSettingsPanelField == null) return;
+                if (MainMenuSettingsPanelField.GetValue(__instance) is GComponent settingsPanel)
+                {
+                    SettingsPanelInjector.TryInject(settingsPanel, msg => _context?.Log(msg));
+                }
+            }
+
+            private static void TryInjectExistingMainMenu(IPluginContext context)
+            {
+                try
+                {
+                    if (MainMenuSettingsPanelField == null) return;
+                    var existing = UnityEngine.Object.FindObjectOfType<FGUIMainMenuController>();
+                    if (existing != null && MainMenuSettingsPanelField.GetValue(existing) is GComponent settingsPanel)
+                    {
+                        SettingsPanelInjector.TryInject(settingsPanel, msg => context?.Log(msg));
+                    }
+                }
+                catch
+                {
+                    // Ignore when main menu scene is not loaded yet.
+                }
+            }
+
             private static void OnAttrGetLocalizedNamePostfix(Attr __instance, ref string __result)
             {
                 if (__instance == null) return;
@@ -209,36 +310,109 @@ namespace L1nkO.PersonaRenamer
                 }
             }
 
+            [ThreadStatic]
+            private static bool _inI2FallbackLookup;
+
             private static void OnI2GetTranslationPostfix(string Term, ref string __result)
             {
-                if (string.IsNullOrEmpty(__result)) return;
+                if (_inI2FallbackLookup) return;
 
-                if (PersonaNameStore.TryGetByLocalizationKey(Term, out var exact))
+                string lang = PersonaNameStore.GetCurrentLanguageCode();
+                if (!string.IsNullOrEmpty(__result))
                 {
-                    __result = exact;
-                    return;
+                    __result = LocalizedText.Clean(Term, __result);
                 }
 
-                if (PersonaNameStore.HasAnyReplacement())
+                __result = LocalizedText.I2Fallback(lang, Term, __result);
+
+                // Official I2Languages CSV mistakenly pasted Korean Hangul into ~563 French entries.
+                // After explicit French overrides above, fall back any remaining Hangul-corrupted French key to English.
+                if (lang == "fr" && !string.IsNullOrEmpty(__result) && LocalizedText.ContainsHangul(__result))
                 {
-                    __result = PersonaNameStore.ReplaceMarkupText(__result);
+                    _inI2FallbackLookup = true;
+                    try
+                    {
+                        string en = LocalizationManager.GetTranslation(Term, overrideLanguage: "English");
+                        if (!string.IsNullOrEmpty(en) && !LocalizedText.ContainsHangul(en))
+                        {
+                            __result = LocalizedText.Clean(Term, en);
+                        }
+                    }
+                    finally
+                    {
+                        _inI2FallbackLookup = false;
+                    }
+                }
+
+                if (string.IsNullOrEmpty(__result)) return;
+
+                if (PersonaNameStore.TryTransformI2Translation(Term, __result, out var transformed))
+                {
+                    __result = transformed;
                 }
             }
 
             private static void OnFilterPlainTextPostfix(ref string __result)
             {
-                if (!string.IsNullOrEmpty(__result) && PersonaNameStore.HasAnyReplacement())
+                if (!string.IsNullOrEmpty(__result))
                 {
-                    __result = PersonaNameStore.ReplacePlainText(__result);
+                    __result = LocalizedText.YarnLine(PersonaNameStore.GetCurrentLanguageCode(), __result);
+                }
+                if (!string.IsNullOrEmpty(__result) && PersonaNameStore.HasAnyCustomName())
+                {
+                    __result = PersonaNameStore.ReplaceDialoguePlainText(__result);
                 }
             }
 
             private static void OnFilterMarkupTextPostfix(ref string __result)
             {
-                if (!string.IsNullOrEmpty(__result) && PersonaNameStore.HasAnyReplacement())
+                if (!string.IsNullOrEmpty(__result))
                 {
-                    __result = PersonaNameStore.ReplaceMarkupText(__result);
+                    __result = LocalizedText.YarnLine(PersonaNameStore.GetCurrentLanguageCode(), __result);
                 }
+                if (!string.IsNullOrEmpty(__result) && PersonaNameStore.HasAnyCustomName())
+                {
+                    __result = PersonaNameStore.ReplaceDialogueMarkupText(__result);
+                }
+            }
+
+            private static void OnChoosePersonalBindPostfix(object __instance)
+            {
+                if (__instance == null || ChoosePersonalPanelField == null) return;
+                if (ChoosePersonalPanelField.GetValue(__instance) is GComponent panel)
+                {
+                    StaticUiTextRewriter.TrackAndApply(panel);
+                }
+            }
+
+            private static void OnMindMapUiPostfix(object __instance)
+            {
+                if (__instance == null || MindMapWindowField == null) return;
+                if (MindMapWindowField.GetValue(__instance) is GComponent win)
+                {
+                    StaticUiTextRewriter.TrackAndApply(win);
+                }
+            }
+
+            private static void OnGComponentConstructPostfix(GComponent __instance)
+            {
+                if (__instance == null) return;
+                LocalizationAndLayoutFixer.Construct(__instance);
+                if (StaticUiTextRewriter.ShouldTrackPackageItem(__instance.packageItem))
+                {
+                    StaticUiTextRewriter.TrackAndApply(__instance);
+                }
+            }
+
+            private static void OnLanguageChangedPostfix(string __0)
+            {
+                LocalizationAndLayoutFixer.LanguageChanged(__0);
+                StaticUiTextRewriter.RefreshAllTracked();
+            }
+
+            private static void OnDisplayApplySavedSettingsPostfix()
+            {
+                PrimaryDisplayAligner.EnsurePrimaryDisplay(msg => _context?.Log(msg));
             }
         }
     }
