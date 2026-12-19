@@ -35,3 +35,9 @@
 - Mistake pattern: Matching Yarn overrides purely by localized text (impossible when multiple `lineId`s share a looped hallucinated string) and running early `zh-CN`/`zh-TW` returns before universal syntax/speaker normalization.
 - Prevention rule: Hook `BuiltinLocalisedLineProvider.GetLocalizedString(string sourceLineID)` with `__0` (`lineId`) for deterministic O(1) overrides, run universal syntax/speaker normalization (`[state var=`, `(NEEDS UPDATE)`, `Speaker :`, `Mas.turbator:`) before any language early-return, and always verify against all 11 languages with automated `Y_SPK=0 / Y_SVAR=0 / Y_UPD=0 / I2_ZH=0` checks.
 - Where to apply next time: Any Yarn/I2 localization patch or new language/content drop.
+
+
+## 2026-12-20 (Round 8): FGUI Localization & Story Tree
+- **Check `InfantGod.dll` built-in systems before building custom state restoration**: `InfantGod.Core.RewindSystem.RewindService` already provides public `SaveSnapshot(name, dir)` and `LoadRoutine(name, dir, ...)` restoring Yarn VM, variables, visited nodes, speakers, backgrounds, and windows — reusing it eliminates fragile VM hacking.
+- **Avoid compile-time binding to internal generated FairyGUI classes (`OS.UI_*`)**: Use `GComponent` + `AccessTools.Field` / `GetChild` fallback so the mod compiles cleanly across builds without internal-access errors.
+- **FairyGUI pure-code clipping**: Use `comp.container.clipRect = new Rect(0, 0, w, h)` instead of non-public `SetupOverflow` / `overflow` setter for reliable runtime-constructed scrollable panes.

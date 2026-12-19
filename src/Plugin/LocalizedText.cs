@@ -535,7 +535,7 @@ namespace L1nkO.PersonaRenamer
         internal static string Demo(string lang) => DemoNotes[Index(lang)];
         internal static string Label(string lang, string source)
         {
-            if (source == null || lang.StartsWith("zh")) return source;
+            if (source == null || lang == "zh-CN") return source;
             var labels = Labels[Index(lang)];
             if (source == "载入>>") return labels[7] + ">>";
             if (source == "<<返回") return "<<" + labels[0];

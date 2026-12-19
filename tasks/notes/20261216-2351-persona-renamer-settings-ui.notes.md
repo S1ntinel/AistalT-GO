@@ -42,3 +42,23 @@
 - Automated regression suite (`VerifyPlugin.cs`): `VERIFY SUMMARY: PASS=933, FAIL=0`.
 - Full 11-language runtime pipeline verification (`FullRuntimePipelineVerify.exe`, 270,000+ strings): `P0 Alias Checks: PASS`, `Y_SPK=0`, `Y_SVAR=0`, `Y_UPD=0`, `I2_ZH=0`, `I2_KO=0`, `I2_DQ=0`, `MM=OK`, `EX=0` across all 11 languages.
 - Deployed DLL Harmony target signature check (`InfantGod.dll`, `YarnSpinner.Unity.dll`): all hook targets (`CGDefinitionRegistry.Get/TryGet`, `BuiltinLocalisedLineProvider.GetLocalizedString(String)`) verified `True`.
+
+
+## Round 8 (2026-12-20): 11-Language FGUI Localization + Yuzusoft-Style Story Tree (Flowchart)
+
+- **11-Language FGUI Static UI & Overflow Fixes**:
+  - Added `src/Plugin/FguiLocalizationOverrides.cs` covering all 10 non-zh-CN languages (`zh-TW`, `en`, `ja`, `ko`, `ru`, `de`, `fr`, `es-US`, `pt-BR`, `bg`) for remaining untranslated FairyGUI resources: Day 2 Election Email banner (`0jrajasl937pg`), Version Demo notice (`awwv4e3pwyo60`), Game End / Layoff / Hacker / Demo End panels (`b4ubvdvuj2oxhq`, `b4ubvdvuqr824j`), Epilogue (`b4ubvdvujyrn8d`), MindMap / Protocol Synthesis & Fragment panels (`h1qoan9romv66*`, `h1qoan9rmmcwt`), Buff effect default (`halgk11ummcwb`), Save header (`tvri3lej8buz2i`), Color Theme name (`tvri3lejf43g2l`/`2n`), Settings tooltips (`tvri3lejfh6u1l` `n53`/`n55`), Mod Manager UI (`tvri3lejpi3y20`/`21`/`r5812p`), and Error dialog header (`ylh3z341kfeq5`).
+  - Fixed `LocalizedText.Label` so `zh-TW` receives Traditional Chinese Save UI strings.
+  - Extended `LocalizationAndLayoutFixer` with `AutoSizeType.Shrink` overflow protection for Game End, MindMap filter/synthesis, Save/Load dialogs, and Start Menu items.
+- **Yuzusoft-Style 3-Pane Story Tree (Flowchart)**:
+  - Added `tools/generate_story_graph.py` to parse all 211 `.yarn` files into `mods/L1nkO MoD/Data/story_graph.json` (`1,231` nodes across `8` routes, `262` choice nodes, `1,445` choices with `#line:` IDs & skill-check tags, `1,187` edges, `0` broken edges, precomputed layered DAG layout).
+  - Added `src/Plugin/StoryTreeModels.cs` (graph loader/indices + full 11-language UI dictionary).
+  - Added `src/Plugin/StoryTreeRuntime.cs` (Harmony postfix on `AistaltVariableStorage.MarkNodeAsVisitedOnEntry`/`MarkNodeAsVisited`, live save sync + cross-session `visited.json`, automatic throttled `RewindService.SaveSnapshot` into isolated `StoryTree/Snapshots/` directory, `RewindService.LoadRoutine` full-state Scene Jump + opt-in Debug Force Jump, live 11-language Yarn line & `CharacterDefinitionRegistry` portrait resolution).
+  - Added `src/Plugin/StoryTreeWindow.cs` (full-screen retro pixel OS 3-pane FairyGUI Flowchart: Left detail card with portrait/excerpt/clickable branch choices/Scene Jump CTA, Center interactive pan/zoom directed branch graph + sub-group pill bar + vertical nav track + Overview route grid, Right route tabs + interactive Mini-Map + Return button; default `???` spoiler mask + toggles).
+  - Added `src/Plugin/StartMenuInjector.cs` (injects native-styled localized `剧情树 / Flowchart` button with 16x16 pixel tree icon into bottom-left `Start` popup `m_TaskBar_Menu.m_Menu_List` + `F8`/`Esc` hotkey runner).
+- **Verification**:
+  - `build_and_sync.ps1`: exit `0`, synced `L1nkO.PersonaRenamer.dll` (`545,280` bytes) + `Data/story_graph.json` (`702.5 KB`).
+  - `run_verify.ps1`: `PASS=933, FAIL=0`.
+  - `VerifyFgui.exe`: `0` visible untranslated Chinese UI strings across all 10 non-zh-CN languages.
+  - `FullRuntimePipelineVerify.exe`: 11 languages, 270,000+ strings, `0` exceptions.
+  - Deployed JSON & DLL Hook verification: `nodes=1231, broken_edges=0`, `PASS=13, FAIL=0`.

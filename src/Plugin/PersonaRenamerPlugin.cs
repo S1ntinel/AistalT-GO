@@ -35,6 +35,7 @@ namespace L1nkO.PersonaRenamer
 
             PersonaNameStore.Initialize(context.DataPath);
             PersonaNameStore.Changed += StaticUiTextRewriter.RefreshAllTracked;
+            StoryTreeRuntime.Initialize(context.DataPath, typeof(PersonaRenamerPlugin).Assembly.Location, msg => context.Log(msg));
             _patchHandle = HarmonyBridge.Apply(context);
             PrimaryDisplayAligner.EnsurePrimaryDisplay(msg => context.Log(msg));
 
@@ -53,6 +54,7 @@ namespace L1nkO.PersonaRenamer
             {
                 PersonaNameStore.Changed -= StaticUiTextRewriter.RefreshAllTracked;
                 StaticUiTextRewriter.ClearTracking();
+                StartMenuInjector.Cleanup();
                 PrimaryDisplayAligner.Cleanup();
                 _consoleCmd?.Dispose();
                 _consoleCmd = null;
@@ -228,6 +230,8 @@ namespace L1nkO.PersonaRenamer
 
                 LocalizationAndLayoutFixer.LanguageChanged(PersonaNameStore.GetCurrentLanguageCode());
                 SaveLoadStabilityFix.Install(harmony);
+                StoryTreeRuntime.Install(harmony, msg => context?.Log(msg));
+                StartMenuInjector.Install(harmony, msg => context?.Log(msg));
                 return harmony;
             }
 
@@ -408,6 +412,7 @@ namespace L1nkO.PersonaRenamer
             {
                 LocalizationAndLayoutFixer.LanguageChanged(__0);
                 StaticUiTextRewriter.RefreshAllTracked();
+                StartMenuInjector.RefreshLanguage();
             }
 
             private static void OnDisplayApplySavedSettingsPostfix()

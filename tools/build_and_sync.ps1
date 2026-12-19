@@ -1,4 +1,4 @@
-$OutputEncoding = [System.Text.Encoding]::UTF8
+﻿$OutputEncoding = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 chcp 65001 > $null
@@ -44,8 +44,10 @@ $refs = @(
     (Join-Path $managed "FairyGUI.dll"),
     (Join-Path $managed "I2.Localization.dll"),
     (Join-Path $managed "Newtonsoft.Json.dll"),
+    (Join-Path $managed "YarnSpinner.Unity.dll"),
     (Join-Path $managed "UnityEngine.CoreModule.dll"),
     (Join-Path $managed "UnityEngine.ImageConversionModule.dll"),
+    (Join-Path $managed "UnityEngine.InputLegacyModule.dll"),
     $harmony
 )
 

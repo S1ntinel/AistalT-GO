@@ -9,7 +9,7 @@ namespace L1nkO.PersonaRenamer
 {
     internal static class LocalizationAndLayoutFixer
     {
-        private static readonly string[] SaveComponents = { "tvri3leja1ab30", "tvri3lejc7c83", "tvri3leja1ab39", "tvri3leja1ab3a", "tvri3leja1ab31", "tvri3leja1ab33", "tvri3leja1ab34", "tvri3leja1ab38" };
+        private static readonly string[] SaveComponents = { "tvri3leja1ab30", "tvri3lejc7c83", "tvri3leja1ab39", "tvri3leja1ab3a", "tvri3leja1ab31", "tvri3leja1ab33", "tvri3leja1ab34", "tvri3leja1ab38", "tvri3lej8buz2i" };
         private static readonly ConditionalWeakTable<object, string> Originals = new ConditionalWeakTable<object, string>();
         private static readonly List<WeakReference> Speakers = new List<WeakReference>();
         private static readonly FieldInfo Items = AccessTools.Field(typeof(Transition), "_items");
@@ -75,6 +75,7 @@ namespace L1nkO.PersonaRenamer
             {
                 questTab["n5_qc8o"] = "진행 중";
             }
+            FguiLocalizationOverrides.Apply(Lang, strings);
         }
         internal static void Construct(GComponent panel)
         {
@@ -132,6 +133,40 @@ namespace L1nkO.PersonaRenamer
                         }
                     }
                     break;
+                case "j2oxhq" when panel.packageItem.owner.id == "b4ubvdvu":
+                    if (panel.GetChild("n3") is GTextField endNote)
+                    {
+                        endNote.autoSize = AutoSizeType.Shrink;
+                        endNote.singleLine = false;
+                    }
+                    break;
+                case "omv66t" when panel.packageItem.owner.id == "h1qoan9r":
+                case "omv671" when panel.packageItem.owner.id == "h1qoan9r":
+                    FitChildButtonsAndLabels(panel);
+                    break;
+                case "a1ab30" when panel.packageItem.owner.id == "tvri3lej":
+                case "a1ab39" when panel.packageItem.owner.id == "tvri3lej":
+                case "a1ab3a" when panel.packageItem.owner.id == "tvri3lej":
+                case "c7c83" when panel.packageItem.owner.id == "tvri3lej":
+                case "c7c80" when panel.packageItem.owner.id == "b4ubvdvu":
+                    FitChildButtonsAndLabels(panel);
+                    break;
+            }
+        }
+        private static void FitChildButtonsAndLabels(GComponent panel)
+        {
+            if (panel == null) return;
+            foreach (var child in panel.GetChildren())
+            {
+                if (child is GButton btn && btn.GetChild("title") is GTextField btnTitle && !string.IsNullOrEmpty(btnTitle.text))
+                {
+                    float maxW = Math.Max(40f, btn.width - btnTitle.xMin - 8f);
+                    Fit(btnTitle, maxW, true);
+                }
+                else if (child is GTextField tf && !string.IsNullOrEmpty(tf.text) && tf.singleLine && tf.width > 40f)
+                {
+                    tf.autoSize = AutoSizeType.Shrink;
+                }
             }
         }
         private static void FixVersionInfo(GComponent panel)
