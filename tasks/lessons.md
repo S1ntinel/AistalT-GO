@@ -29,3 +29,9 @@
 - Mistake pattern: Only replacing the left-hand custom persona prefix before ` // ` and preserving the vanilla English suffix verbatim.
 - Prevention rule: Localize the right-hand initial persona tag per language via `GetMindMapInitialPersonaTag(slot)` while keeping it independent of custom persona names, and run `ReplaceUiPersonaLabel` even when no custom name is configured.
 - Where to apply next time: Any bilingual/technical `A // B` FairyGUI header template.
+
+- Date: 2026-12-20
+- Triggered by correction: Automated 11-language audit uncovered 39 `bg` `Masturbator_2_SheAsk` rows repeating the exact same hallucinated string, 313 `fr` `Speaker :` space-before-colon prefixes, `[state var="Funny" /]` syntax typo, and `<<RemoveCG Protest>>` silent return.
+- Mistake pattern: Matching Yarn overrides purely by localized text (impossible when multiple `lineId`s share a looped hallucinated string) and running early `zh-CN`/`zh-TW` returns before universal syntax/speaker normalization.
+- Prevention rule: Hook `BuiltinLocalisedLineProvider.GetLocalizedString(string sourceLineID)` with `__0` (`lineId`) for deterministic O(1) overrides, run universal syntax/speaker normalization (`[state var=`, `(NEEDS UPDATE)`, `Speaker :`, `Mas.turbator:`) before any language early-return, and always verify against all 11 languages with automated `Y_SPK=0 / Y_SVAR=0 / Y_UPD=0 / I2_ZH=0` checks.
+- Where to apply next time: Any Yarn/I2 localization patch or new language/content drop.

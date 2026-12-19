@@ -617,7 +617,7 @@ namespace L1nkO.PersonaRenamer
             if (string.IsNullOrEmpty(current) || lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase)) return current;
             if (term == "TrashMail_Content" && current == "[邮件已删除]") return TrashMailContents[idx];
             if (term == "TrashMail_Name" && current == "[已删除]") return TrashMailNames[idx];
-            return current;
+            return I2CleanupOverrides.Apply(lang, term, current);
         }
         internal static bool ContainsHangul(string text)
         {
@@ -697,14 +697,111 @@ namespace L1nkO.PersonaRenamer
                 case "soldier_salute_2":
                 case "soldier_saluite_2":
                     return "Salute02";
+                case "surprise":
+                case "suprise":
+                    return "Suprised";
+                case "greta_anger_1":
+                    return "Greta_Angry_1";
+                case "greta_anger_2":
+                    return "Greta_Angry_2";
+                case "vomit_1":
+                    return "Greta_Vomit_1";
+                case "vomit_2":
+                    return "Greta_Vomit_2";
+                case "vomit_3":
+                case "vomit_4":
+                case "vomit_5":
+                case "vomit_6":
+                    return "Greta_Vomit_3";
+                case "tired":
+                    return "Sad";
                 default:
                     return rawState;
             }
         }
+        internal static string ResolveCGTechNameAlias(string rawCgTechName)
+        {
+            if (string.IsNullOrWhiteSpace(rawCgTechName)) return rawCgTechName;
+            string trimmed = rawCgTechName.Trim();
+            if (string.Equals(trimmed, "Protest", StringComparison.OrdinalIgnoreCase))
+            {
+                return "CG_Protest";
+            }
+            return rawCgTechName;
+        }
+        internal static string NormalizeYarnSyntaxAndSpeaker(string lang, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            string result = text;
+            if (result.IndexOf("[state var=", StringComparison.Ordinal) >= 0)
+            {
+                result = result.Replace("[state var=", "[state value=");
+            }
+            if (result.StartsWith("(NEEDS UPDATE)", StringComparison.OrdinalIgnoreCase))
+            {
+                result = result.Substring("(NEEDS UPDATE)".Length).TrimStart();
+            }
+            if (lang == "zh-TW" && result.StartsWith("Mas.turbator:", StringComparison.Ordinal))
+            {
+                result = "Masturbator:" + result.Substring("Mas.turbator:".Length);
+            }
+            else if (lang == "ru")
+            {
+                if (result.StartsWith("Девочка Мао:", StringComparison.Ordinal))
+                    result = "MaoGirl:" + result.Substring("Девочка Мао:".Length);
+                else if (result.StartsWith("Проверяльщик Ботов:", StringComparison.Ordinal))
+                    result = "BotChecker:" + result.Substring("Проверяльщик Ботов:".Length);
+                else if (result.StartsWith("Земля Плесени:", StringComparison.Ordinal))
+                    result = "MoldLand:" + result.Substring("Земля Плесени:".Length);
+            }
+            else if (lang == "fr")
+            {
+                if (result.StartsWith("Vérificateur de Bot :", StringComparison.Ordinal))
+                    result = "BotChecker:" + result.Substring("Vérificateur de Bot :".Length);
+                else if (result.StartsWith("Vérificateur de Bot:", StringComparison.Ordinal))
+                    result = "BotChecker:" + result.Substring("Vérificateur de Bot:".Length);
+                else
+                {
+                    int spColon = result.IndexOf(" :", StringComparison.Ordinal);
+                    if (spColon > 0 && spColon < 24)
+                    {
+                        bool asciiSpeaker = true;
+                        for (int c = 0; c < spColon; c++)
+                        {
+                            char ch = result[c];
+                            if (!((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_'))
+                            {
+                                asciiSpeaker = false;
+                                break;
+                            }
+                        }
+                        if (asciiSpeaker)
+                        {
+                            result = result.Substring(0, spColon) + ":" + result.Substring(spColon + 2);
+                        }
+                    }
+                }
+            }
+            else if (lang == "bg" && result.StartsWith("Мао Гърл:", StringComparison.Ordinal))
+            {
+                result = "MaoGirl:" + result.Substring("Мао Гърл:".Length);
+            }
+            return result;
+        }
+        internal static string YarnLineWithId(string lang, string lineId, string text)
+        {
+            if (YarnLineOverrides.TryGetOverride(lang, lineId, out string overridden))
+            {
+                return NormalizeYarnSyntaxAndSpeaker(lang, overridden);
+            }
+            return YarnLine(lang, text);
+        }
         internal static string YarnLine(string lang, string text)
         {
-            if (string.IsNullOrEmpty(text) || lang == "zh-CN" || lang == "zh-TW") return text;
-            string result = Dialogue(lang, text);
+            if (string.IsNullOrEmpty(text)) return text;
+            string normalized = NormalizeYarnSyntaxAndSpeaker(lang, text);
+            if (lang == "zh-CN" || lang == "zh-TW") return normalized;
+            string result = Dialogue(lang, normalized);
             SplitSpeakerPrefix(result, out string prefix, out string body);
             string trimmedBody = body.Trim();
 

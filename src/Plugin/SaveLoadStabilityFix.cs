@@ -81,6 +81,8 @@ namespace L1nkO.PersonaRenamer
 
             // Restore vanilla CGDefinition / CutSceneDefinition / Hardware / Goods asset references wiped to null by SODefines
             Hook(typeof(CGDefinitionRegistry), "EnsureLoaded", postfix: nameof(RepairCGDefinitions));
+            Hook(typeof(CGDefinitionRegistry), "Get", prefix: nameof(ResolveCGAlias));
+            Hook(typeof(CGDefinitionRegistry), "TryGet", prefix: nameof(ResolveCGAlias));
             Hook(typeof(CutSceneManager), "LoadDefinitions", postfix: nameof(RepairCutSceneDefinitions));
             Hook(typeof(HardwareManager), "RebuildDefinitionCache", postfix: nameof(RepairHardwareDefinitions));
             Hook(typeof(GoodsManager), "LoadAllGoods", postfix: nameof(RepairGoodsReferences));
@@ -250,10 +252,10 @@ namespace L1nkO.PersonaRenamer
             _evalResultIsAvailableField?.SetValue(__result, true);
         }
 
-        private static void PatchYarnLocalizedString(ref string __result)
+        private static void PatchYarnLocalizedString(string __0, ref string __result)
         {
             if (string.IsNullOrEmpty(__result)) return;
-            __result = LocalizedText.YarnLine(PersonaNameStore.GetCurrentLanguageCode(), __result);
+            __result = LocalizedText.YarnLineWithId(PersonaNameStore.GetCurrentLanguageCode(), __0, __result);
             if (PersonaNameStore.HasAnyCustomName())
             {
                 __result = PersonaNameStore.ReplaceDialogueMarkupText(__result);
@@ -448,6 +450,16 @@ namespace L1nkO.PersonaRenamer
             if (!string.Equals(resolved, stateTechName, StringComparison.Ordinal))
             {
                 stateTechName = resolved;
+            }
+        }
+
+        private static void ResolveCGAlias(ref string __0)
+        {
+            if (string.IsNullOrWhiteSpace(__0)) return;
+            string resolved = LocalizedText.ResolveCGTechNameAlias(__0);
+            if (!string.Equals(resolved, __0, StringComparison.Ordinal))
+            {
+                __0 = resolved;
             }
         }
 
