@@ -62,3 +62,8 @@
   - `VerifyFgui.exe`: `0` visible untranslated Chinese UI strings across all 10 non-zh-CN languages.
   - `FullRuntimePipelineVerify.exe`: 11 languages, 270,000+ strings, `0` exceptions.
   - Deployed JSON & DLL Hook verification: `nodes=1231, broken_edges=0`, `PASS=13, FAIL=0`.
+  - Live in-game smoke test (user screenshots): Overview tab (`164 / 1231 (13%)` live save sync, all 8 route progress cards, sidebar tabs) and Election → Greta (`12/161`) interactive flowchart + minimap viewport box verified working with zero crash.
+- **Follow-up Polish Candidates (Round 9, deferred per user request to commit first)**:
+  - Preserve sprite aspect ratio in `_detailPortraitImg` (avoid horizontal stretching on square/tall portraits & icon fallbacks).
+  - Hide or separate `*.VariableDeclare` / `ForShot` / `Logic` / `Function` utility nodes from character sub-group tabs so story routes stay narrative-focused.
+  - Display human-readable localized scene titles / first-line excerpts on node pills instead of raw Yarn IDs, and refine edge routing for dense character subgraphs (e.g. Greta 161 nodes).

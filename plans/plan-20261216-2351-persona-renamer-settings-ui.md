@@ -105,3 +105,5 @@ Inject the custom 4-persona rename bar into both MainMenu (`FGUIMainMenuControll
 - [x] 11-language localization fixes (DayN overlay, RTMPE/loading/save/settings/quest/songs/French Hangul/Yarn wrong-language lines, English `Godfriend` -> `Doomer`, MindMap right-hand initial persona tag, `line:0e22b70` heartwarming localization)
 - [x] Runtime stability & asset restoration (mid-game language switch save/back recovery, 0-selectable-option soft-lock guard, SODefines null prefab/icon/album/CG/CutScene/Hardware recovery, exclusive decoration buff reconciliation, Quest list item layer & seam fix)
 - [x] Build, sync to game build, and pass 933/933 automated verification assertions (`FAIL=0`)
+- [x] Round 7: 11-language automated audit & P0/P1 full cleanup (`YarnLineOverrides`, `I2CleanupOverrides`, speaker/state/CG alias hooks; `FullRuntimePipelineVerify` 270k+ strings `EX=0`)
+- [x] Round 8: 11-language FGUI static UI localization (`FguiLocalizationOverrides`, layout overflow protection) and Start Menu Yuzusoft-style 3-pane Story Tree (`generate_story_graph.py`, `StoryTreeModels`, `StoryTreeRuntime`, `StoryTreeWindow`, `StartMenuInjector`) verified in-game
