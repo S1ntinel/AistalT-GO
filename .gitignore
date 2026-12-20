@@ -1,6 +1,7 @@
 # Build & IDE
 bin/
 obj/
+release/
 .vs/
 *.user
 *.suo

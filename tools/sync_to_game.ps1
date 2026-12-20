@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$SourceDir = (Join-Path $PSScriptRoot "..\mods\L1nkO MoD"),
     [string]$GameModsDir = "E:\steam\steamapps\common\幼神 Demo\Build\Aistalt_Data\StreamingAssets\Mods",
     [switch]$Mirror
@@ -14,16 +14,15 @@ $SourceDir = (Resolve-Path -LiteralPath $SourceDir).Path
 $TargetDir = Join-Path $GameModsDir "L1nkO MoD"
 
 if (-not (Test-Path -LiteralPath $GameModsDir)) {
-    throw "未找到游戏 Mods 目录: $GameModsDir"
+    throw "Game Mods directory not found: $GameModsDir"
 }
 
 if (-not (Test-Path -LiteralPath $TargetDir)) {
     New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 }
 
-# 使用 robocopy 同步，排除 .gitkeep 等开发占位文件
 $modeArgs = if ($Mirror) { @("/MIR") } else { @("/E") }
-$args = @(
+$robocopyArgs = @(
     $SourceDir,
     $TargetDir
 ) + $modeArgs + @(
@@ -32,11 +31,11 @@ $args = @(
     "/NFL", "/NDL", "/NJH", "/NJS", "/NC", "/NS"
 )
 
-& robocopy @args | Out-Null
+& robocopy @robocopyArgs | Out-Null
 $code = $LASTEXITCODE
 if ($code -ge 8) {
-    throw "robocopy 同步失败，退出码: $code（如游戏 Aistalt.exe 正在运行，请先关闭游戏再同步）"
+    throw "robocopy sync failed (exit=$code) - if Aistalt.exe is running, close the game first and retry."
 }
 
-Write-Host "[OK] 已同步 L1nkO MoD -> $TargetDir (robocopy code=$code)"
+Write-Host "[OK] Synced L1nkO MoD -> $TargetDir (robocopy code=$code)"
 exit 0

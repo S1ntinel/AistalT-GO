@@ -10,12 +10,15 @@ namespace L1nkO.PersonaRenamer
         [JsonProperty("version")] public int Version { get; set; }
         [JsonProperty("totalNodes")] public int TotalNodes { get; set; }
         [JsonProperty("routes")] public List<StoryRouteInfo> Routes { get; set; } = new List<StoryRouteInfo>();
+        [JsonProperty("layouts")] public Dictionary<string, StorySubGroupLayout> Layouts { get; set; } = new Dictionary<string, StorySubGroupLayout>(StringComparer.Ordinal);
         [JsonProperty("nodes")] public List<StoryNodeData> Nodes { get; set; } = new List<StoryNodeData>();
     }
 
     public sealed class StoryRouteInfo
     {
         [JsonProperty("id")] public string Id { get; set; }
+        [JsonProperty("tier")] public string Tier { get; set; }
+        [JsonProperty("iconChar")] public string IconChar { get; set; }
         [JsonProperty("count")] public int Count { get; set; }
         [JsonProperty("subGroups")] public List<StorySubGroupInfo> SubGroups { get; set; } = new List<StorySubGroupInfo>();
     }
@@ -24,6 +27,22 @@ namespace L1nkO.PersonaRenamer
     {
         [JsonProperty("id")] public string Id { get; set; }
         [JsonProperty("count")] public int Count { get; set; }
+        [JsonProperty("character")] public string Character { get; set; }
+    }
+
+    public sealed class StorySubGroupLayout
+    {
+        [JsonProperty("width")] public float Width { get; set; }
+        [JsonProperty("height")] public float Height { get; set; }
+        [JsonProperty("routedEdges")] public List<StoryRoutedEdge> RoutedEdges { get; set; } = new List<StoryRoutedEdge>();
+    }
+
+    public sealed class StoryRoutedEdge
+    {
+        [JsonProperty("from")] public string From { get; set; }
+        [JsonProperty("to")] public string To { get; set; }
+        [JsonProperty("kind")] public string Kind { get; set; }
+        [JsonProperty("points")] public List<float[]> Points { get; set; } = new List<float[]>();
     }
 
     public sealed class StoryNodeData
@@ -38,11 +57,19 @@ namespace L1nkO.PersonaRenamer
         [JsonProperty("kind")] public string Kind { get; set; }
         [JsonProperty("when")] public string When { get; set; }
         [JsonProperty("file")] public string File { get; set; }
+        [JsonProperty("cleanLabel")] public string CleanLabel { get; set; }
         [JsonProperty("previewLineId")] public string PreviewLineId { get; set; }
         [JsonProperty("previewSpeaker")] public string PreviewSpeaker { get; set; }
         [JsonProperty("previewFallback")] public string PreviewFallback { get; set; }
+        [JsonProperty("variants")] public int Variants { get; set; }
         [JsonProperty("choices")] public List<StoryChoiceData> Choices { get; set; } = new List<StoryChoiceData>();
         [JsonProperty("edges")] public List<StoryEdgeData> Edges { get; set; } = new List<StoryEdgeData>();
+        [JsonProperty("x")] public float X { get; set; }
+        [JsonProperty("y")] public float Y { get; set; }
+        [JsonProperty("w")] public float W { get; set; }
+        [JsonProperty("h")] public float H { get; set; }
+        [JsonProperty("isSideLeaf")] public bool IsSideLeaf { get; set; }
+        [JsonProperty("parentId")] public string ParentId { get; set; }
         [JsonProperty("col")] public float Col { get; set; }
         [JsonProperty("row")] public int Row { get; set; }
     }
@@ -91,7 +118,7 @@ namespace L1nkO.PersonaRenamer
                 }
 
                 IndexGraph(data);
-                log?.Invoke($"[StoryTree] 已加载剧情图谱: {data.Nodes.Count} 节点, {data.Routes.Count} 分线 ({jsonPath})");
+                log?.Invoke($"[StoryTree] 已加载剧情图谱 v{data.Version}: {data.Nodes.Count} 节点, {data.Routes.Count} 人物分线 ({jsonPath})");
                 return true;
             }
             catch (Exception ex)
@@ -126,7 +153,7 @@ namespace L1nkO.PersonaRenamer
                     tlist.Add(n);
                 }
 
-                string r = n.Route ?? "main_days";
+                string r = n.Route ?? "main_story";
                 if (!ByRoute.TryGetValue(r, out var rlist))
                 {
                     rlist = new List<StoryNodeData>();
@@ -151,7 +178,6 @@ namespace L1nkO.PersonaRenamer
                 string pluginDir = Path.GetDirectoryName(assemblyLocation);
                 if (!string.IsNullOrEmpty(pluginDir))
                 {
-                    // Plugins/L1nkO.PersonaRenamer.dll -> Data/story_graph.json
                     string modRoot = Directory.GetParent(pluginDir)?.FullName;
                     if (!string.IsNullOrEmpty(modRoot))
                     {
@@ -189,31 +215,81 @@ namespace L1nkO.PersonaRenamer
             ["minimap"] = new[] { "小地图", "小地圖", "Mini-Map", "ミニマップ", "미니맵", "Мини-карта", "Minikarte", "Mini-carte", "Minimapa", "Minimapa", "Миникарта" },
             ["choices_header"] = new[] { "分支选项", "分支選項", "Choices", "選択肢", "선택지", "Выборы", "Auswahl", "Choix", "Opciones", "Escolhas", "Избори" },
             ["no_choices"] = new[] { "（此节点无分支选项）", "（此節點無分支選項）", "(No branching choices)", "（選択肢なし）", "(분기 선택지 없음)", "(Нет вариантов выбора)", "(Keine Auswahlmöglichkeiten)", "(Aucun choix)", "(Sin opciones)", "(Sem escolhas)", "(Няма избори)" },
-            ["locked_hint"] = new[] { "尚未到达该节点。\n继续游玩或关闭「防剧透」即可预览。", "尚未到達該節點。\n繼續遊玩或關閉「防劇透」即可預覽。", "Not yet reached.\nKeep playing or turn off Spoiler Mask to preview.", "未到達のノードです。\nプレイを進めるか「ネタバレ防止」をオフにすると確認できます。", "아직 도달하지 않은 노드입니다.\n계속 플레이하거나 스포일러 방지를 끄면 미리 볼 수 있습니다.", "Узел ещё не открыт.\nПродолжайте игру или отключите защиту от спойлеров.", "Noch nicht erreicht.\nSpiele weiter oder deaktiviere den Spoilerschutz.", "Nœud non atteint.\nContinuez à jouer ou désactivez l’anti-spoiler.", "Nodo aún no alcanzado.\nSigue jugando o desactiva el antispoiler.", "Nó ainda não alcançado.\nContinue jogando ou desative o antispoiler.", "Все още не е достигнато.\nПродължете играта или изключете защитата от спойлери." },
+            ["locked_hint"] = new[] { "尚未到达该节点。\n继续游玩或关闭「防剧透」即可预览。", "尚未到達該節點。\n繼續遊玩或關閉「防劇透」即可預覽。", "Not yet reached.\nKeep playing or turn off Spoiler Mask to preview.", "未到達のノードです。\nプレイを進めるか「ネタバレ防止」をオフにすると確認できます。", "아직 도달하지 않은 노드입니다。\n계속 플레이하거나 스포일러 방지를 끄면 미리 볼 수 있습니다.", "Узел ещё не открыт.\nПродолжайте игру или отключите защиту от спойлеров.", "Noch nicht erreicht.\nSpiele weiter oder deaktiviere den Spoilerschutz.", "Nœud non atteint.\nContinuez à jouer ou désactivez l’anti-spoiler.", "Nodo aún no alcanzado.\nSigue jugando o desactiva el antispoiler.", "Nó ainda não alcançado.\nContinue jogando ou desative o antispoiler.", "Все още не е достигнато.\nПродължете играта или изключете защитата от спойлери." },
             ["progress"] = new[] { "已探索 {0} / {1} ({2}%)", "已探索 {0} / {1} ({2}%)", "Explored {0} / {1} ({2}%)", "到達済 {0} / {1} ({2}%)", "탐색 {0} / {1} ({2}%)", "Открыто {0} / {1} ({2}%)", "Erkundet {0} / {1} ({2}%)", "Exploré {0} / {1} ({2}%)", "Explorado {0} / {1} ({2}%)", "Explorado {0} / {1} ({2}%)", "Открити {0} / {1} ({2}%)" },
             ["snap_ready"] = new[] { "已记录回溯快照，可满状态跳转", "已記錄回溯快照，可滿狀態跳轉", "Snapshot ready — full-state jump available", "スナップショット保存済・完全復元ジャンプ可能", "스냅샷 저장됨 — 전체 상태 이동 가능", "Снимок готов — доступен полный переход", "Snapshot bereit – Vollstatus-Sprung möglich", "Instantané prêt — saut complet disponible", "Captura lista — salto con estado completo", "Captura pronta — pulo com estado completo", "Има запис — възможен е пълен скок" },
-            ["snap_missing"] = new[] { "暂无回溯快照（可开启「调试强跳」直接载入节点）", "暫無回溯快照（可開啟「除錯強跳」直接載入節點）", "No snapshot recorded yet (enable Force Jump to load node directly)", "スナップショット未記録（強制ジャンプONで直接移動可）", "스냅샷 없음 (강제 이동 켜기로 직접 진입 가능)", "Снимок ещё не записан (включите принуд. переход)", "Kein Snapshot (Erzw. Sprung zum Direktstart aktivieren)", "Aucun instantané (activez le saut forcé pour charger)", "Sin captura aún (activa Salto forzado para cargar)", "Sem captura ainda (ative Pulo forçado para carregar)", "Няма запис (включете Принуд. скок за директно зареждане)" },
-            ["jump_busy"] = new[] { "正在跳转场景…", "正在跳轉場景…", "Jumping to scene...", "シーンジャンプ中…", "장면 이동 중…", "Переход к сцене…", "Springe zur Szene…", "Changement de scène…", "Saltando a la escena…", "Pulando para a cena…", "Преминаване към сцена…" },
+            ["snap_missing"] = new[] { "暂无回溯快照（可开启「调试强跳」直接载入）", "暫無回溯快照（可開啟「除錯強跳」直接載入）", "No snapshot yet (enable Force Jump to load directly)", "スナップショット未記録（強制ジャンプONで直接移動可）", "스냅샷 없음 (강제 이동 켜기로 직접 진입 가능)", "Снимок ещё не записан (включите принуд. переход)", "Kein Snapshot (Erzw. Sprung zum Direktstart aktivieren)", "Aucun instantané (activez le saut forcé pour charger)", "Sin captura aún (activa Salto forzado para cargar)", "Sem captura ainda (ative Pulo forçado para carregar)", "Няма запис (включете Принуд. скок)" },
             ["jump_failed"] = new[] { "跳转失败: {0}", "跳轉失敗: {0}", "Jump failed: {0}", "ジャンプ失敗: {0}", "이동 실패: {0}", "Ошибка перехода: {0}", "Sprung fehlgeschlagen: {0}", "Échec du saut : {0}", "Error al saltar: {0}", "Falha ao pular: {0}", "Неуспешен скок: {0}" },
-            ["overview_tip"] = new[] { "点击任意路线卡片进入对应分支流程图", "點擊任意路線卡片進入對應分支流程圖", "Click any route card to open its branching flowchart", "ルートカードをクリックして分岐フローチャートを開く", "경로 카드를 클릭해 분기 순서도를 여세요", "Нажмите на карточку ветки, чтобы открыть схему", "Klicke auf eine Route, um ihr Flussdiagramm zu öffnen", "Cliquez sur une route pour ouvrir son organigramme", "Haz clic en una ruta para abrir su diagrama", "Clique em uma rota para abrir seu fluxograma", "Кликнете върху маршрут, за да отворите схемата му" },
+            ["overview_tip"] = new[] { "围绕主线核心人物与次要人物构建 · 点击卡片查看自上而下分支路线", "圍繞主線核心人物與次要人物構建 · 點擊卡片查看自上而下分支路線", "Organized by Core & Side Characters — click a card to open its flowchart", "主要キャラ・サブキャラ別に整理 · カードをクリックして分岐図を開く", "주요 인물 및 서브 인물 중심 구성 · 카드를 클릭해 분기 순서도 열기", "Структура по главным и побочным персонажам · нажмите на карточку", "Nach Haupt- & Nebenfiguren gegliedert · Karte für Diagramm anklicken", "Classé par personnages principaux et secondaires · cliquez une carte", "Organizado por personajes principales y secundarios · haz clic en una tarjeta", "Organizado por personagens principais e secundários · clique em um cartão", "Подредено по главни и странични герои · кликнете върху карта" },
+            ["tier_main"] = new[] { "◆ 主线与核心人物", "◆ 主線與核心人物", "◆ MAIN STORY & CORE CAST", "◆ 共通・主要キャラクター", "◆ 메인 스토리 & 핵심 인물", "◆ ОСНОВНОЙ СЮЖЕТ И ГЛАВНЫЕ ГЕРОИ", "◆ HAUPTSTORY & KERNFIGUREN", "◆ TRAME PRINCIPALE & PERSONNAGES CLÉS", "◆ HISTORIA PRINCIPAL Y PROTAGONISTAS", "◆ HISTÓRIA PRINCIPAL E ELENCO CENTRAL", "◆ ОСНОВНА ИСТОРИЯ И ГЛАВНИ ГЕРОИ" },
+            ["tier_side"] = new[] { "◇ 主要连麦与次要人物", "◇ 主要連麥與次要人物", "◇ FEATURED & SIDE CAST", "◇ 主要ゲスト・サブキャラクター", "◇ 주요 게스트 & 서브 인물", "◆ КЛЮЧЕВЫЕ И ПОБОЧНЫЕ ПЕРСОНАЖИ", "◇ WICHTIGE & NEBENFIGUREN", "◇ PERSONNAGES SECONDAIRES", "◇ PERSONAJES DESTACADOS Y SECUNDARIOS", "◇ PERSONAGENS DESTACADOS E SECUNDÁRIOS", "◇ ГОСТ-ГЕРОИ И СТРАНИЧНИ ПЕРСОНАЖИ" },
             ["kind_entry"] = new[] { "入口", "入口", "Entry", "導入", "도입", "Вход", "Start", "Début", "Inicio", "Início", "Начало" },
             ["kind_choice"] = new[] { "分支", "分支", "Choice", "分岐", "분기", "Выбор", "Wahl", "Choix", "Opción", "Escolha", "Избор" },
             ["kind_hub"] = new[] { "枢纽", "樞紐", "Hub", "ハブ", "허브", "Узел", "Hub", "Carrefour", "Centro", "Hub", "Възел" },
             ["kind_ending"] = new[] { "结局", "結局", "Ending", "エンド", "엔딩", "Финал", "Ende", "Fin", "Final", "Final", "Край" },
-            ["kind_logic"] = new[] { "系统", "系統", "System", "システム", "시스템", "Система", "System", "Système", "Sistema", "Sistema", "Система" },
             ["kind_scene"] = new[] { "剧情", "劇情", "Scene", "シーン", "장면", "Сцена", "Szene", "Scène", "Escena", "Cena", "Сцена" },
 
-            // Route Tab Names
-            ["route_overview"] = new[] { "总览", "總覽", "Overview", "オーバービュー", "전체 개요", "Обзор", "Übersicht", "Vue d’ensemble", "Resumen", "Visão Geral", "Общ преглед" },
-            ["route_main_days"] = new[] { "主线日历", "主線日曆", "Main / Days", "共通・日程", "메인 / 일정", "Основная", "Hauptstory", "Trame commune", "Historia", "Principal", "Основна" },
-            ["route_main_news"] = new[] { "新闻与结局", "新聞與結局", "News & Ends", "ニュース・結末", "뉴스 / 엔딩", "Новости / Финал", "News & Enden", "Actus & Fins", "Noticias / Fin", "Notícias / Fim", "Новини / Край" },
-            ["route_election"] = new[] { "大选线", "大選線", "Election", "選挙ルート", "선거 루트", "Выборы", "Wahl-Route", "Élections", "Elecciones", "Eleições", "Избори" },
-            ["route_desert"] = new[] { "荒域线", "荒域線", "Desert", "荒域ルート", "황역 루트", "Пустошь", "Ödland", "Désert", "Desierto", "Deserto", "Пустош" },
-            ["route_overseer"] = new[] { "监督与米氏", "監督與米氏", "Overseer", "監督・ミシオ", "감독 / 미시오", "Мисио / Надзор", "Aufseher", "Superviseur", "Supervisor", "Supervisor", "Надзорник" },
-            ["route_leftwing"] = new[] { "左翼线", "左翼線", "Left Wing", "左翼ルート", "좌파 루트", "Левые", "Linke", "Gauche", "Izquierda", "Esquerda", "Левица" },
-            ["route_idol_report"] = new[] { "偶像与记者", "偶像與記者", "Idol & Press", "アイドル・記者", "아이돌 / 기자", "Айдол / Пресса", "Idol & Presse", "Idole & Presse", "Ídolo y Prensa", "Ídolo e Imprensa", "Идол / Преса" },
-            ["route_minor"] = new[] { "支线人物", "支線人物", "Side Cast", "サブキャラ", "서브 인물", "Побочные", "Nebenfiguren", "Secondaires", "Secundarios", "Secundários", "Странични" },
+            // Character-Centric Route Names
+            ["route_overview"] = new[] { "人物总览", "人物總覽", "Overview", "オーバービュー", "인물 개요", "Обзор", "Übersicht", "Vue d’ensemble", "Resumen", "Visão Geral", "Преглед" },
+            ["route_main_story"] = new[] { "主线共通", "主線共通", "Main Story", "共通ルート", "메인 공통", "Основной сюжет", "Hauptstory", "Trame commune", "Historia", "Principal", "Основна" },
+            ["route_char_aistalt"] = new[] { "爱式塔", "愛式塔", "Aistalt", "アイスタル", "아이스탈트", "Айстальт", "Aistalt", "Aistalt", "Aistalt", "Aistalt", "Айсталт" },
+            ["route_char_greta"] = new[] { "阿尔娃", "阿爾娃", "Greta", "グレタ", "그레타", "Грета", "Greta", "Greta", "Greta", "Greta", "Грета" },
+            ["route_char_maogirl"] = new[] { "罗莎", "羅莎", "Rosa", "ローザ", "로사", "Роза", "Rosa", "Rosa", "Rosa", "Rosa", "Роза" },
+            ["route_char_overseer"] = new[] { "米氏与监督", "米氏與監督", "Company & Overseers", "ミシオ・監督陣", "미시오 / 감독진", "Компания и Надзор", "Firma & Aufseher", "Compagnie & Superviseurs", "Compañía y Supervisores", "Empresa e Supervisores", "Компания и Надзор" },
+            ["route_char_major"] = new[] { "主要连麦人物", "主要連麥人物", "Major Cast", "主要キャラクター", "주요 인물", "Основные герои", "Hauptfiguren", "Personnages majeurs", "Personajes principales", "Elenco Principal", "Главни герои" },
+            ["route_char_minor"] = new[] { "次要人物", "次要人物", "Side Cast", "サブキャラ", "서브 인물", "Побочные герои", "Nebenfiguren", "Personnages secondaires", "Personajes secundarios", "Elenco Secundário", "Странични герои" },
+
+            // SubGroup Act / Chapter Names
+            ["sub_Main_Day1"] = new[] { "序章与第一日", "序章與第一日", "Prologue & Day 1", "プロローグ・1日目", "프롤로그 & 1일차", "Пролог и День 1", "Prolog & Tag 1", "Prologue & Jour 1", "Prólogo y Día 1", "Prólogo e Dia 1", "Пролог и Ден 1" },
+            ["sub_Main_Days"] = new[] { "主线日程", "主線日程", "Main Schedule", "メイン日程", "메인 일정", "Основной график", "Hauptverlauf", "Programme principal", "Agenda principal", "Cronograma", "Основен график" },
+            ["sub_Main_NewsEnds"] = new[] { "新闻与结局", "新聞與結局", "News & Endings", "ニュース・結末", "뉴스 & 엔딩", "Новости и финалы", "News & Enden", "Actus & Fins", "Noticias y Finales", "Notícias e Finais", "Новини и краища" },
+            ["sub_Aistalt_Day"] = new[] { "日间对话", "日間對話", "Daytime", "昼の会話", "낮 대화", "Днём", "Tagsüber", "Journée", "Día", "Dia", "Днем" },
+            ["sub_Aistalt_Night"] = new[] { "夜间对话", "夜間對話", "Nighttime", "夜の会話", "밤 대화", "Ночью", "Nachts", "Nuit", "Noche", "Noite", "Нощем" },
+            ["sub_Greta_Act1"] = new[] { "第一幕·初遇", "第一幕·初遇", "Act I: Contact", "第1幕・出会い", "1막 · 첫 만남", "Акт I: Встреча", "Akt I: Kontakt", "Acte I : Rencontre", "Acto I: Encuentro", "Ato I: Encontro", "Акт I: Среща" },
+            ["sub_Greta_Act2"] = new[] { "第二幕·访谈", "第二幕·訪談", "Act II: Interview", "第2幕・対談", "2막 · 대담", "Акт II: Интервью", "Akt II: Interview", "Acte II : Entretien", "Acto II: Entrevista", "Ato II: Entrevista", "Акт II: Интервю" },
+            ["sub_Greta_Act3_Core"] = new[] { "第三幕·终局主线", "第三幕·終局主線", "Act III: Finale", "第3幕・終局", "3막 · 종국", "Акт III: Финал", "Akt III: Finale", "Acte III : Finale", "Acto III: Final", "Ato III: Final", "Акт III: Финал" },
+            ["sub_Greta_Act3_Debate1"] = new[] { "辩论·愤怒与环保", "辯論·憤怒與環保", "Debate: Anger & Eco", "討論・怒りと環境", "토론 · 분노/환경", "Дебаты: Гнев/Эко", "Debatte: Wut & Öko", "Débat : Colère/Éco", "Debate: Ira/Eco", "Debate: Ira/Eco", "Дебат: Гняв/Еко" },
+            ["sub_Greta_Act3_Debate2"] = new[] { "辩论·幽默与道德", "辯論·幽默與道德", "Debate: Wit & Morals", "討論・ユーモアと道徳", "토론 · 유머/도덕", "Дебаты: Юмор/Мораль", "Debatte: Witz & Moral", "Débat : Humour/Morale", "Debate: Humor/Moral", "Debate: Humor/Moral", "Дебат: Хумор/Морал" },
+            ["sub_Greta_Proof"] = new[] { "举证质询", "舉證質詢", "Evidence Hub", "証拠追及", "증거 추궁", "Улики", "Beweisprüfung", "Preuves", "Pruebas", "Provas", "Доказателства" },
+            ["sub_MaoGirl_Act1"] = new[] { "第一幕", "第一幕", "Act I", "第1幕", "1막", "Акт I", "Akt I", "Acte I", "Acto I", "Ato I", "Акт I" },
+            ["sub_MaoGirl_Act2"] = new[] { "第二幕", "第二幕", "Act II", "第2幕", "2막", "Акт II", "Akt II", "Acte II", "Acto II", "Ato II", "Акт II" },
+
+            // Fallback localized names for characters whose vanilla I2 keys are unfinished placeholders ("*的名字")
+            ["char_Seer"] = new[] { "先知", "先知", "Seer", "予言者", "예언자", "Провидец", "Seher", "Voyant", "Vidente", "Vidente", "Прорицател" },
+            ["char_Censored"] = new[] { "袭击者", "襲擊者", "Assailant", "襲撃者", "습격자", "Нападавший", "Angreifer", "Assaillant", "Asaltante", "Agressor", "Нападател" },
+
+            // Independent Save-Isolated Scene Viewer UI (11 languages)
+            ["viewer_badge"] = new[] { "独立浏览 · 不影响当前存档", "獨立瀏覽 · 不影響目前存檔", "Standalone Reader · Save-Safe", "独立閲覧 · セーブ影響なし", "독립 열람 · 세이브 무영향", "Отдельный просмотр · без влияния на сейв", "Unabhängige Ansicht · Speichersicher", "Lecture isolée · Sans impact sauvegarde", "Visor aislado · Sin afectar partida", "Leitor isolado · Não afeta o save", "Независим преглед · Без влияние на записа" },
+            ["viewer_open_btn"] = new[] { "独立浏览剧情", "獨立瀏覽劇情", "Browse Scene", "シーンを閲覧", "장면 열람", "Открыть сцену", "Szene ansehen", "Lire la scène", "Ver escena", "Ver cena", "Преглед на сцена" },
+            ["viewer_rewind_btn"] = new[] { "回溯快照", "回溯快照", "Rewind", "巻き戻し", "되감기", "Откат", "Zurück", "Rembobiner", "Rebobinar", "Voltar", "Върни" },
+            ["viewer_back_tree"] = new[] { "返回剧情树", "返回劇情樹", "Back to Tree", "フローチャートへ", "트리에 돌아가기", "К дереву", "Zum Baum", "Retour arbre", "Volver al árbol", "Voltar à árvore", "Към дървото" },
+            ["viewer_prev_scene"] = new[] { "上一场景", "上一場景", "Prev Scene", "前のシーン", "이전 장면", "Пред. сцена", "Vorh. Szene", "Scène préc.", "Escena ant.", "Cena ant.", "Пред. сцена" },
+            ["viewer_prev_line"] = new[] { "上一句", "上一句", "Prev", "前へ", "이전", "Назад", "Zurück", "Préc.", "Ant.", "Ant.", "Назад" },
+            ["viewer_next_line"] = new[] { "下一句", "下一句", "Next", "次へ", "다음", "Далее", "Weiter", "Suiv.", "Sig.", "Próx.", "Напред" },
+            ["viewer_toggle_log"] = new[] { "全文模式", "全文模式", "Full Script", "全文表示", "전체 대본", "Весь текст", "Volltext", "Texte complet", "Guion completo", "Texto completo", "Пълен текст" },
+            ["viewer_toggle_vn"] = new[] { "逐句模式", "逐句模式", "Line Mode", "通常表示", "한 줄 보기", "По строкам", "Zeilenmodus", "Mode dialogue", "Modo diálogo", "Modo diálogo", "Режим диалог" },
+            ["viewer_next_scenes"] = new[] { "后续剧情", "後續劇情", "Next Scenes", "次の展開", "다음 전개", "Следующие сцены", "Nächste Szenen", "Scènes suivantes", "Siguientes escenas", "Próximas cenas", "Следващи сцени" },
+            ["viewer_scene_end"] = new[] { "（本节点对话结束，可在右侧点击分支或后续剧情继续浏览）", "（本節點對話結束，可在右側點擊分支或後續劇情繼續瀏覽）", "(End of scene — select a choice or next scene on the right to continue)", "（このノードの会話は終了です。右側から分岐や次の展開を選んで続行できます）", "(이 노드의 대화가 끝났습니다. 오른쪽에서 분기나 다음 장면을 선택하세요)", "(Конец сцены — выберите ветку или следующую сцену справа)", "(Ende der Szene – wähle rechts eine Option oder nächste Szene)", "(Fin de scène — choisissez une branche ou la suite à droite)", "(Fin de la escena — elige una opción o siguiente escena a la derecha)", "(Fim da cena — escolha uma opção ou próxima cena à direita)", "(Край на сцената — изберете разклонение или следваща сцена вдясно)" },
+            ["viewer_locked_hint"] = new[] { "未到达节点（关闭防剧透或开启调试强跳即可独立浏览）", "未到達節點（關閉防劇透或開啟除錯強跳即可獨立瀏覽）", "Not yet reached (disable Spoiler Mask or enable Force Jump to browse)", "未到達ノード（ネタバレ防止OFFまたは強制ジャンプONで閲覧可）", "미도달 노드 (스포일러 방지 해제 또는 강제 이동 켜기로 열람 가능)", "Узел не открыт (отключите спойлеры или включите принуд. переход)", "Noch nicht erreicht (Spoilerschutz aus oder Erzw. Sprung an)", "Nœud non atteint (désactivez l’anti-spoiler ou activez saut forcé)", "Nodo no alcanzado (desactiva antispoiler o activa salto forzado)", "Nó não alcançado (desative antispoiler ou ative pulo forçado)", "Недостигнат възел (изкл. спойлери или вкл. принуд. скок)" },
+            ["viewer_empty"] = new[] { "（此节点仅包含分支选项，请从右侧选择进入）", "（此節點僅包含分支選項，請從右側選擇進入）", "(Choice hub — select a branch on the right)", "（選択肢ハブです。右側から分岐を選んでください）", "(분기 허브입니다. 오른쪽에서 선택지를 골라주세요)", "(Узел выбора — выберите ветку справа)", "(Auswahl-Hub – wähle rechts eine Option)", "(Carrefour de choix — sélectionnez une option à droite)", "(Nodo de opciones — elige una rama a la derecha)", "(Hub de escolhas — selecione um ramo à direita)", "(Възел за избор — изберете клон вдясно)" },
+            ["viewer_step_hint"] = new[] { "Space / Enter 步进下一句 · ← 上一句 · 点击对话框亦可继续", "Space / Enter 步進下一句 · ← 上一句 · 點擊對話框亦可繼續", "Space / Enter: Next · ←: Prev · Click dialogue to advance", "Space / Enter：次へ · ←：戻る · 会話欄クリックでも進行", "Space / Enter: 다음 · ←: 이전 · 대화창 클릭으로도 진행", "Space / Enter: далее · ←: назад · или клик по диалогу", "Space / Enter: Weiter · ←: Zurück · oder Dialog anklicken", "Space / Enter : Suiv. · ← : Préc. · ou cliquer le dialogue", "Space / Enter: Siguiente · ←: Anterior · o clic en diálogo", "Space / Enter: Avançar · ←: Voltar · ou clique no diálogo", "Space / Enter: Напред · ←: Назад · или клик върху диалога" },
+            ["mod_description"] = new[]
+            {
+                "直播特供优化，人格名称自定义，剧情树与分支速览，多语言流程全量适配与本地化翻译",
+                "直播特供優化，人格名稱自訂，劇情樹與分支速覽，多語言流程全量適配與在地化翻譯",
+                "Streamer-focused optimizations, custom persona naming, interactive story flowchart & branch replay, and full 11-language localization",
+                "配信向け最適化、人格名カスタム、フローチャート＆分岐プレビュー、多言語フル対応・ローカライズ翻訳",
+                "방송 특화 최적화, 인격 이름 커스텀, 스토리 트리 및 분기 미리보기, 다국어 전체 대응 및 현지화 번역",
+                "Оптимизация для стримов, настройка имён персон, сюжетное дерево и просмотр веток, полная локализация на все языки",
+                "Stream-Optimierungen, eigene Persona-Namen, Handlungsbaum & Zweigvorschau sowie vollständige Mehrsprach-Lokalisierung",
+                "Optimisations streaming, noms de personas personnalisés, arbre narratif et aperçu des branches, localisation complète",
+                "Optimización para directos, nombres de persona personalizados, árbol de historia con vista de ramas y localización completa",
+                "Otimizações para lives, nomes de persona personalizados, árvore de história com prévia de ramos e localização completa",
+                "Оптимизация за стрийм, персонални имена на персоните, сюжетно дърво с преглед на клонове и пълна локализация"
+            },
         };
+
+        internal static bool HasKey(string key) => !string.IsNullOrEmpty(key) && Table.ContainsKey(key);
 
         internal static string Get(string key)
         {

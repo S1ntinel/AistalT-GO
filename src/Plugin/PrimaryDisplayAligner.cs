@@ -11,7 +11,8 @@ namespace L1nkO.PersonaRenamer
 {
     /// <summary>
     /// Ensures the game window aligns with the current Windows Primary Display on multi-monitor setups,
-    /// overriding stale UnitySelectMonitor registry state or dual-GPU output ordering.
+    /// while strictly honoring the game's native DisplaySettingsManager Fullscreen / Borderless / Windowed logic
+    /// (preventing fallback to a maximized windowed frame with a Windows titlebar).
     /// </summary>
     public static class PrimaryDisplayAligner
     {
@@ -24,8 +25,13 @@ namespace L1nkO.PersonaRenamer
 
         private static readonly FieldInfo DisplayInfoHandleField =
             typeof(DisplayInfo).GetField("handle", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        private static readonly MethodInfo ApplyFullscreenMethod =
+            typeof(DisplaySettingsManager).GetMethod("ApplyFullscreen", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(bool) }, null);
+        private static readonly MethodInfo ApplyBorderlessMethod =
+            typeof(DisplaySettingsManager).GetMethod("ApplyBorderless", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(bool) }, null);
 
         private static GameObject _runnerObject;
+        private static bool _isReapplyingNativeMode;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT
@@ -83,7 +89,7 @@ namespace L1nkO.PersonaRenamer
 
         public static void EnsurePrimaryDisplay(Action<string> log)
         {
-            if (Application.platform != RuntimePlatform.WindowsPlayer)
+            if (Application.platform != RuntimePlatform.WindowsPlayer || _isReapplyingNativeMode)
             {
                 return;
             }
@@ -245,6 +251,54 @@ namespace L1nkO.PersonaRenamer
             return found;
         }
 
+        private static void ApplyNativeNonWindowedMode(int primaryW, int primaryH, Action<string> log)
+        {
+            if (_isReapplyingNativeMode) return;
+            _isReapplyingNativeMode = true;
+            try
+            {
+                if (DisplaySettingsManager.HasInstance)
+                {
+                    var dsm = DisplaySettingsManager.Instance;
+                    var mode = dsm.CurrentScreenMode;
+                    if (mode == DisplaySettingsManager.ScreenMode.Fullscreen)
+                    {
+                        if (ApplyFullscreenMethod != null)
+                        {
+                            ApplyFullscreenMethod.Invoke(dsm, new object[] { false });
+                        }
+                        else
+                        {
+                            Screen.SetResolution(primaryW, primaryH, FullScreenMode.ExclusiveFullScreen);
+                        }
+                        log?.Invoke($"[PrimaryDisplayAligner] 已按游戏原生逻辑恢复全屏 (Fullscreen {primaryW}x{primaryH})");
+                        return;
+                    }
+                    if (mode == DisplaySettingsManager.ScreenMode.Borderless)
+                    {
+                        if (ApplyBorderlessMethod != null)
+                        {
+                            ApplyBorderlessMethod.Invoke(dsm, new object[] { false });
+                        }
+                        else
+                        {
+                            Screen.SetResolution(primaryW, primaryH, FullScreenMode.FullScreenWindow);
+                        }
+                        log?.Invoke($"[PrimaryDisplayAligner] 已按游戏原生逻辑恢复无边框全屏 (Borderless {primaryW}x{primaryH})");
+                        return;
+                    }
+                }
+
+                // Fallback when DisplaySettingsManager not yet ready: use native FullScreenWindow
+                Screen.SetResolution(primaryW, primaryH, FullScreenMode.FullScreenWindow);
+                log?.Invoke($"[PrimaryDisplayAligner] 已恢复全屏模式 ({primaryW}x{primaryH})");
+            }
+            finally
+            {
+                _isReapplyingNativeMode = false;
+            }
+        }
+
         private static void VerifyAndSnapWindowToPrimary(Action<string> log)
         {
             if (!TryGetPrimaryMonitorInfo(out var hPrimary, out var mi))
@@ -252,40 +306,36 @@ namespace L1nkO.PersonaRenamer
                 return;
             }
 
-            var displays = new List<DisplayInfo>();
-            Screen.GetDisplayLayout(displays);
-            if (displays.Count <= 1)
-            {
-                return;
-            }
-
-            ulong primaryHandle = unchecked((ulong)hPrimary.ToInt64());
-            int primaryIndex = FindPrimaryDisplayIndex(displays, primaryHandle, mi);
-            if (primaryIndex >= 0)
-            {
-                var targetDisplay = displays[primaryIndex];
-                if (!IsSameDisplay(Screen.mainWindowDisplayInfo, targetDisplay))
-                {
-                    Screen.MoveMainWindowTo(in targetDisplay, Vector2Int.zero);
-                }
-            }
-
-            IntPtr hwnd = FindUnityWindowHandle();
-            if (hwnd == IntPtr.Zero)
-            {
-                return;
-            }
-
-            IntPtr curMonitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
             int primaryW = mi.rcMonitor.Width;
             int primaryH = mi.rcMonitor.Height;
+
             bool isWindowed = DisplaySettingsManager.HasInstance
                 ? DisplaySettingsManager.Instance.IsWindowed
                 : (Screen.fullScreenMode == FullScreenMode.Windowed);
 
-            if (curMonitor != hPrimary)
+            var displays = new List<DisplayInfo>();
+            Screen.GetDisplayLayout(displays);
+            if (displays.Count > 1)
             {
-                if (isWindowed)
+                ulong primaryHandle = unchecked((ulong)hPrimary.ToInt64());
+                int primaryIndex = FindPrimaryDisplayIndex(displays, primaryHandle, mi);
+                if (primaryIndex >= 0)
+                {
+                    var targetDisplay = displays[primaryIndex];
+                    if (!IsSameDisplay(Screen.mainWindowDisplayInfo, targetDisplay))
+                    {
+                        Screen.MoveMainWindowTo(in targetDisplay, Vector2Int.zero);
+                    }
+                }
+            }
+
+            IntPtr hwnd = FindUnityWindowHandle();
+            IntPtr curMonitor = hwnd != IntPtr.Zero ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) : hPrimary;
+
+            if (isWindowed)
+            {
+                // Windowed mode: only relocate if currently on a secondary monitor
+                if (displays.Count > 1 && hwnd != IntPtr.Zero && curMonitor != hPrimary)
                 {
                     Vector2Int winRes = DisplaySettingsManager.HasInstance
                         ? DisplaySettingsManager.Instance.CurrentWindowedResolution
@@ -295,19 +345,27 @@ namespace L1nkO.PersonaRenamer
                     int x = mi.rcWork.Left + (mi.rcWork.Width - w) / 2;
                     int y = mi.rcWork.Top + (mi.rcWork.Height - h) / 2;
                     SetWindowPos(hwnd, IntPtr.Zero, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                    log?.Invoke($"[PrimaryDisplayAligner] 窗口模式已迁至主屏 ({x},{y} {w}x{h})");
                 }
-                else
-                {
-                    SetWindowPos(hwnd, IntPtr.Zero, mi.rcMonitor.Left, mi.rcMonitor.Top, primaryW, primaryH, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                    Screen.SetResolution(primaryW, primaryH, Screen.fullScreenMode);
-                }
-
-                log?.Invoke($"[PrimaryDisplayAligner] Win32 强制迁移窗口至系统主屏 ({mi.rcMonitor.Left},{mi.rcMonitor.Top} {primaryW}x{primaryH}, windowed={isWindowed})");
+                return;
             }
-            else if (!isWindowed && (Screen.width != primaryW || Screen.height != primaryH))
+
+            // Fullscreen / Borderless mode: ensure we are on the primary monitor AND NOT stuck in Windowed/MaximizedWindow
+            bool stuckWindowed = Screen.fullScreenMode == FullScreenMode.Windowed ||
+                                 Screen.fullScreenMode == FullScreenMode.MaximizedWindow;
+            bool wrongMonitor = displays.Count > 1 && hwnd != IntPtr.Zero && curMonitor != hPrimary;
+            bool wrongSize = Screen.width != primaryW || Screen.height != primaryH;
+
+            if (wrongMonitor)
             {
-                Screen.SetResolution(primaryW, primaryH, Screen.fullScreenMode);
-                log?.Invoke($"[PrimaryDisplayAligner] 已同步系统主屏原生分辨率: {primaryW}x{primaryH}");
+                // Temporarily position onto primary monitor without SWP_FRAMECHANGED forcing caption borders,
+                // then immediately invoke the game's native ApplyFullscreen / ApplyBorderless.
+                SetWindowPos(hwnd, IntPtr.Zero, mi.rcMonitor.Left, mi.rcMonitor.Top, primaryW, primaryH, SWP_NOZORDER | SWP_NOACTIVATE);
+                ApplyNativeNonWindowedMode(primaryW, primaryH, log);
+            }
+            else if (stuckWindowed || wrongSize)
+            {
+                ApplyNativeNonWindowedMode(primaryW, primaryH, log);
             }
         }
 
@@ -326,10 +384,10 @@ namespace L1nkO.PersonaRenamer
                 yield return null;
                 SafeVerify();
 
-                yield return new WaitForSecondsRealtime(0.25f);
+                yield return new WaitForSecondsRealtime(0.30f);
                 SafeVerify();
 
-                yield return new WaitForSecondsRealtime(0.75f);
+                yield return new WaitForSecondsRealtime(0.85f);
                 SafeVerify();
 
                 if (_runnerObject == gameObject)

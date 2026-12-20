@@ -15,11 +15,11 @@ namespace L1nkO.PersonaRenamer
 {
     [AistaltPlugin(
         Id = "l1nko.infantgod.personarenamer",
-        Name = "L1nkO 自定义人格名称",
-        Version = "0.1.0",
+        Name = "AistalT GO",
+        Version = "1.0.0",
         Author = "L1nkO",
         ApiVersion = "1.5",
-        Description = "在设置界面新增四个人格自定义名称栏，并同步替换 UI 与全部台词文本。"
+        Description = "直播特供优化，人格名称自定义，剧情树与分支速览，多语言流程全量适配与本地化翻译"
     )]
     public sealed class PersonaRenamerPlugin : IAistaltPlugin
     {
@@ -136,6 +136,8 @@ namespace L1nkO.PersonaRenamer
                 typeof(InfantGod.UI.Tutorial.ChoosePersonalTutorialController).GetField("choosePersonal", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             private static readonly FieldInfo MindMapWindowField =
                 typeof(InfantGod.UI.HexSystem.HexMindMapController).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            private static readonly FieldInfo ModListEntryDescField =
+                typeof(InfantGod.Core.ModSystem.ModLoader.ModListEntry).GetField("Description", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 
             public static object Apply(IPluginContext context)
             {
@@ -227,6 +229,13 @@ namespace L1nkO.PersonaRenamer
                     "ApplySavedSettings",
                     Type.EmptyTypes,
                     nameof(OnDisplayApplySavedSettingsPostfix));
+
+                // 11. 模组管理器中按当前游戏语言动态适配 AistalT GO 的多语言描述
+                PatchPostfix(harmony, context,
+                    typeof(InfantGod.Core.ModSystem.ModLoader),
+                    "GetInstalledMods",
+                    Type.EmptyTypes,
+                    nameof(OnGetInstalledModsPostfix));
 
                 LocalizationAndLayoutFixer.LanguageChanged(PersonaNameStore.GetCurrentLanguageCode());
                 SaveLoadStabilityFix.Install(harmony);
@@ -413,6 +422,57 @@ namespace L1nkO.PersonaRenamer
                 LocalizationAndLayoutFixer.LanguageChanged(__0);
                 StaticUiTextRewriter.RefreshAllTracked();
                 StartMenuInjector.RefreshLanguage();
+                try
+                {
+                    var mm = UnityEngine.Object.FindObjectOfType<FGUIMainMenuController>();
+                    if (mm != null)
+                    {
+                        var refreshMods = AccessTools.Method(typeof(FGUIMainMenuController), "RefreshModManagerUI");
+                        refreshMods?.Invoke(mm, null);
+                    }
+                }
+                catch { }
+            }
+
+            private static void OnGetInstalledModsPostfix(ref IReadOnlyList<InfantGod.Core.ModSystem.ModLoader.ModListEntry> __result)
+            {
+                if (__result == null || __result.Count == 0 || ModListEntryDescField == null) return;
+                try
+                {
+                    string localizedDesc = StoryTreeLocalization.Get("mod_description");
+                    if (string.IsNullOrEmpty(localizedDesc)) return;
+
+                    bool modified = false;
+                    var updated = new List<InfantGod.Core.ModSystem.ModLoader.ModListEntry>(__result.Count);
+                    for (int i = 0; i < __result.Count; i++)
+                    {
+                        var entry = __result[i];
+                        bool isSelf =
+                            string.Equals(entry.Name, "AistalT GO", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(entry.FolderName, "L1nkO MoD", StringComparison.OrdinalIgnoreCase) ||
+                            (!string.IsNullOrEmpty(entry.Id) &&
+                             (entry.Id.IndexOf("L1nkO MoD", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              entry.Id.IndexOf("AistalT", StringComparison.OrdinalIgnoreCase) >= 0));
+
+                        if (isSelf)
+                        {
+                            object boxed = entry;
+                            ModListEntryDescField.SetValue(boxed, localizedDesc);
+                            updated.Add((InfantGod.Core.ModSystem.ModLoader.ModListEntry)boxed);
+                            modified = true;
+                        }
+                        else
+                        {
+                            updated.Add(entry);
+                        }
+                    }
+
+                    if (modified)
+                    {
+                        __result = updated;
+                    }
+                }
+                catch { }
             }
 
             private static void OnDisplayApplySavedSettingsPostfix()

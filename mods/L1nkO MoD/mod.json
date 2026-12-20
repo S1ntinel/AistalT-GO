@@ -1,8 +1,8 @@
 {
-  "name": "L1nkO MoD",
-  "version": "0.1.0",
+  "name": "AistalT GO",
+  "version": "1.0.0",
   "gameVersion": "2022.3",
   "loadOrder": 100,
   "author": "L1nkO",
-  "description": "Day8 续写剧情、自定义人格命名设置与原创角色 Spine 扩展 Mod。测试方式：在对话选项界面按 Shift+~ 输入 jump L1nkO_Day8_Test。"
+  "description": "直播特供优化，人格名称自定义，剧情树与分支速览，多语言流程全量适配与本地化翻译"
 }

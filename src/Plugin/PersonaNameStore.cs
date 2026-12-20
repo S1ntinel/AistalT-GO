@@ -280,10 +280,6 @@ namespace L1nkO.PersonaRenamer
         private static readonly HashSet<string> AllowlistedChinesePersonaDescI2Keys =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                "Empathy_desc",
-                "Tech_desc",
-                "Troll_desc",
-                "Kitsch_desc",
                 "DisableEmpathy_Desc",
                 "DisableTech_Desc",
                 "DisableTroll_Desc",
