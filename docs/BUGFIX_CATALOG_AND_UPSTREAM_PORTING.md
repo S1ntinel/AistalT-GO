@@ -40,7 +40,7 @@
 
 | 编号 | 症状与触发条件 | 原版 Demo 根因 | AistalT GO 修复方案 | 源码定位 |
 |---|---|---|---|---|
-| **LOC-01** | 法语 (`fr`) 约 563 条 I2 词条误粘贴韩文谚文；多语言流程大量台词/任务/设置/存档标签/结算面板残留中文或未清理的 `#line`/`<<if>>` 标记 | 官方 `I2Languages` CSV 导出串列；部分 FairyGUI 静态包与 Yarn 节点未做 11 语言覆盖；`Quest_92` 等任务描述硬编码中文 | Hook `LocalizationManager.GetTranslation`、`BuiltinLocalisedLineProvider.GetLocalizedString`、`StreamerModeService.Filter*`、`QuestDefinition.GetLocalizedDesc`、`TranslationHelper.strings`，补齐 11 语言 I2/Yarn/FGUI 覆盖并自动兜底法语韩文串列（全量 11 语言 270,000+ 字符串验证 `EX=0`） | `src/Plugin/LocalizedText.cs`、`src/Plugin/I2CleanupOverrides.cs`、`src/Plugin/FguiLocalizationOverrides.cs`、`src/Plugin/YarnLineOverrides*.cs`、`src/Plugin/LocalizationAndLayoutFixer.cs` |
+| **LOC-01** | 法语 (`fr`) 563 条 I2 词条误粘贴韩文谚文；韩语 (`ko`) 近百条弹幕/简介/FGUI 含下划线拼接与泰/越/土/俄混杂乱码；多语言流程大量台词/任务/设置/存档标签/结算面板残留中文、`Result_Bye` 空项或未清理的 `#line`/`<<if>>` 标记 | 官方 `I2Languages` CSV 导出串列；部分 FairyGUI 静态包与 Yarn 节点未做 11 语言覆盖；`Quest_92` 等任务描述硬编码中文 | Hook `LocalizationManager.GetTranslation`、`BuiltinLocalisedLineProvider.GetLocalizedString`、`StreamerModeService.Filter*`、`QuestDefinition.GetLocalizedDesc`、`TranslationHelper.strings`，将全部 563 条法语串列词条补全为原生法语（不再兜底英文），清理韩语 90+ 条下划线/多语混杂乱码与 FGUI 模板残留，补齐 `Result_Bye`/问号弹幕及漏翻 Yarn 台词，全量 11 语言 270,000+ 字符串验证 `EX=0` | `src/Plugin/LocalizedText.cs`、`src/Plugin/I2CleanupOverrides.cs`、`src/Plugin/I2CleanupOverrides.French.Generated.cs`、`src/Plugin/FguiLocalizationOverrides.cs`、`src/Plugin/YarnLineOverrides*.cs`、`src/Plugin/LocalizationAndLayoutFixer.cs` |
 | **LOC-02** | 非中文环境下部分语言（如韩语/俄语/德语/保加利亚语）任务界面图层顺序异常、文本溢出或下划线占位（`진행_중`） | FairyGUI 静态组件尺寸/图层未针对长文本语言自适应，部分翻译带下划线或硬编码中文 | Hook `GComponent.ConstructFromResource` 与 `LanguageManager.SetFairyGUILanguage`，动态修正时钟、任务标签、骰子检定提示、加载文案、结算页与说话人动效过渡布局 | `src/Plugin/LocalizationAndLayoutFixer.cs` |
 | **LOC-03** | 自定义人格名称时，中文人格简介（`Empathy_desc` 等）中「高共情/低共情」被误替换为「高this/低this」 | 词典全局替换将人格描述文本纳入了允许替换列表 | 将 `Empathy_desc`/`Tech_desc`/`Troll_desc`/`Kitsch_desc` 移出中文描述替换白名单；仅在初始人格命名标签与真实台词中生效 | `src/Plugin/PersonaNameStore.cs` |
 | **LOC-04** | Mod 管理器在英文/日文等非中文界面下，Mod 描述仍固定显示中文 | `ModLoader.GetInstalledMods()` 仅读取静态 `mod.json` 单语字段 | Postfix Hook `ModLoader.GetInstalledMods()`，按当前游戏语言返回 11 语言本地化描述，并在切换语言时即时刷新 `FGUIMainMenuController.RefreshModManagerUI()` | `src/Plugin/PersonaRenamerPlugin.cs`、`src/Plugin/StoryTreeModels.cs` |
@@ -56,12 +56,12 @@
 
 ## 二、原版《幼神 Demo》 vs `AistalT GO` 对比
 
-| 维度 | 原版《幼神 Demo》 | `AistalT GO`（v1.0.3） |
+| 维度 | 原版《幼神 Demo》 | `AistalT GO`（v1.0.4） |
 |---|---|---|
 | **启动 Logo → 主菜单过渡** | 初始化（含 3s FMOD 超时 + 0.5s 睡眠）后额外空等 5.3s，Logo 播完存在 **~3~4s 空白等待** | 启动帧即并行预加载 Yarn / 图谱 / 贴图字节并预热字体，扣除已耗时，**Logo 结束即进主菜单** |
 | **多屏与切屏体验** | 独占全屏下 `Alt+Tab`/点副屏**直接最小化**（OBS 黑屏）；后台仍持续渲染耗电 | 自动使用无边框全屏 `FullScreenWindow` **切屏不最小化**；失焦自动冻结时钟并挂起渲染，后台 CPU/GPU 占用趋近于 0 |
 | **资源与商店/换装稳定性** | 存在立绘黑底、读档服装描述叠加、商店专辑缺封面、买后音乐未解锁、部分选项软锁 | 全量回填被 `SODefines` 置空的 Prefab/Sprite/Song/CG 引用；强制服装特效互斥；自动对账专辑解锁；0 选项防软锁 |
-| **11 语言本地化完整度** | 法语大量韩文串列；多语言下任务/设置/存档/结算/台词多处残留中文与排版错位 | 11 语言全量修复与补译（`zh-CN`/`zh-TW`/`en`/`ja`/`ko`/`ru`/`de`/`fr`/`es-US`/`pt-BR`/`bg`），270,000+ 字符串全管线零异常 |
+| **11 语言本地化完整度** | 法语 563 条韩文串列、韩语近百条下划线与多语混杂乱码；多语言下任务/设置/存档/结算/台词多处残留中文与排版错位 | 11 语言全量母语级补译与清洗（含全部 563 条法语 I2 原生翻译、韩语乱码清洗、Mod UI 与 `language.csv` 全 11 语言适配），270,000+ 字符串全管线零异常 |
 | **四人格命名自定义** | 仅固定默认人格名 | 设置界面直接改名并全局同步至台词、选项、脑图、检定、直播回放与静态 UI |
 | **剧情总览与分支回放** | 无内置剧情树，重看分支需反复手动 SL | 内置柚子社风格 806 节点剧情树（可拖动小地图、按存档防剧透）+ 不污染存档的可复用双屏 `MishioLive.exe` 回放窗（区分真实发言与四人格内部讨论） |
 
@@ -97,14 +97,14 @@
 {
   "task_name": "port_aistalt_go_fixes_to_infantgod_upstream",
   "goal": "将 AistalT GO Mod (https://github.com/S1ntinel/AistalT-GO) 中经过实机与 11 语言全量验证的 P0 稳定性/性能修复与 P1 本地化补丁无损移植回《幼神 / Infant God》Unity 本体源码，移除对运行时 Harmony Hook 的依赖。",
-  "background": "AistalT GO v1.0.3 通过 Harmony 补丁修复了 Demo 版本在启动空白等待、全屏切屏最小化、后台功耗、SODefines 置空资源引用（黑底立绘/商店专辑封面/解锁/服装特效叠加）、主菜单重载空引用、0 选项软锁、Salute 动作别名以及 11 语言 I2/Yarn/FGUI 本地化方面的系统性缺陷。",
+  "background": "AistalT GO v1.0.4 通过 Harmony 补丁修复了 Demo 版本在启动空白等待、全屏切屏最小化、后台功耗、SODefines 置空资源引用（黑底立绘/商店专辑封面/解锁/服装特效叠加）、主菜单重载空引用、0 选项软锁、Salute 动作别名以及 11 语言 I2/Yarn/FGUI 全量本地化方面的系统性缺陷。",
   "environment": {
     "engine": "Unity 2022.3.46 (Mono/.NET Standard 2.1)",
     "ui_framework": "FairyGUI",
     "dialogue_system": "Yarn Spinner 3 + I2 Localization + Addressables",
     "audio_system": "FMOD Studio",
     "reference_repo": "https://github.com/S1ntinel/AistalT-GO",
-    "reference_tag": "v1.0.3"
+    "reference_tag": "v1.0.4"
   },
   "symptoms": [
     "作者 Logo 动画播放完毕后存在约 3~4 秒空白等待（InitializeAudioSystem 3s FMOD 超时 + 0.5s 睡眠 + 未扣除已耗时的 5.3s 后置等待）",
