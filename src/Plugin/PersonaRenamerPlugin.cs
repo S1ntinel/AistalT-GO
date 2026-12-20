@@ -16,7 +16,7 @@ namespace L1nkO.PersonaRenamer
     [AistaltPlugin(
         Id = "l1nko.infantgod.personarenamer",
         Name = "AistalT GO",
-        Version = "1.0.0",
+        Version = "1.0.1",
         Author = "L1nkO",
         ApiVersion = "1.5",
         Description = "用剧情树查看分支，独立回放剧情且不改变存档进度，自定义四个人格名称。包含直播界面优化，支持 11 种语言。"
@@ -223,12 +223,17 @@ namespace L1nkO.PersonaRenamer
                     nameof(OnLanguageChangedPostfix),
                     requireStringReturn: false);
 
-                // 10. 显示设置初始化完成后对齐系统主显示器
+                // 10. 显示设置初始化与切换全屏时对齐主屏并防止切屏自动最小化
                 PatchPostfix(harmony, context,
                     typeof(DisplaySettingsManager),
                     "ApplySavedSettings",
                     Type.EmptyTypes,
                     nameof(OnDisplayApplySavedSettingsPostfix));
+                PatchPostfix(harmony, context,
+                    typeof(DisplaySettingsManager),
+                    "ApplyFullscreen",
+                    new[] { typeof(bool) },
+                    nameof(OnDisplayApplyFullscreenPostfix));
 
                 // 11. 模组管理器中按当前游戏语言动态适配 AistalT GO 的多语言描述
                 PatchPostfix(harmony, context,
@@ -478,6 +483,12 @@ namespace L1nkO.PersonaRenamer
             private static void OnDisplayApplySavedSettingsPostfix()
             {
                 PrimaryDisplayAligner.EnsurePrimaryDisplay(msg => _context?.Log(msg));
+                PrimaryDisplayAligner.EnsureNonMinimizingFullscreen(msg => _context?.Log(msg));
+            }
+
+            private static void OnDisplayApplyFullscreenPostfix()
+            {
+                PrimaryDisplayAligner.EnsureNonMinimizingFullscreen(msg => _context?.Log(msg));
             }
         }
     }

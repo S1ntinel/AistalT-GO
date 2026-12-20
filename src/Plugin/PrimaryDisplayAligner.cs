@@ -6,13 +6,16 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using InfantGod.Core.UI;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace L1nkO.PersonaRenamer
 {
     /// <summary>
-    /// Ensures the game window aligns with the current Windows Primary Display on multi-monitor setups,
-    /// while strictly honoring the game's native DisplaySettingsManager Fullscreen / Borderless / Windowed logic
-    /// (preventing fallback to a maximized windowed frame with a Windows titlebar).
+    /// 1. Aligns the game window to the Windows Primary Display on multi-monitor setups.
+    /// 2. Promotes ExclusiveFullScreen to FullScreenWindow (borderless fullscreen) so Alt-Tab /
+    ///    multi-monitor focus switch NEVER minimizes the game window.
+    /// 3. Freezes gameplay & throttles rendering/loop when the window loses focus to cut CPU/GPU
+    ///    usage in background, and restores exact foreground settings immediately on focus return.
     /// </summary>
     public static class PrimaryDisplayAligner
     {
@@ -25,13 +28,15 @@ namespace L1nkO.PersonaRenamer
 
         private static readonly FieldInfo DisplayInfoHandleField =
             typeof(DisplayInfo).GetField("handle", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-        private static readonly MethodInfo ApplyFullscreenMethod =
-            typeof(DisplaySettingsManager).GetMethod("ApplyFullscreen", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(bool) }, null);
         private static readonly MethodInfo ApplyBorderlessMethod =
             typeof(DisplaySettingsManager).GetMethod("ApplyBorderless", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(bool) }, null);
 
         private static GameObject _runnerObject;
+        private static AlignRunner _runner;
         private static bool _isReapplyingNativeMode;
+        private static bool _isBackgroundFrozen;
+
+        public static bool IsBackgroundFrozen => _isBackgroundFrozen;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT
@@ -103,8 +108,12 @@ namespace L1nkO.PersonaRenamer
                     _runnerObject = new GameObject("L1nkO_PrimaryDisplayAligner");
                     _runnerObject.hideFlags = HideFlags.HideAndDontSave;
                     UnityEngine.Object.DontDestroyOnLoad(_runnerObject);
-                    var runner = _runnerObject.AddComponent<AlignRunner>();
-                    runner.Initialize(log);
+                    _runner = _runnerObject.AddComponent<AlignRunner>();
+                    _runner.Initialize(log);
+                }
+                else if (_runner != null)
+                {
+                    _runner.RestartAlignment(log);
                 }
             }
             catch (Exception ex)
@@ -113,13 +122,53 @@ namespace L1nkO.PersonaRenamer
             }
         }
 
+        /// <summary>
+        /// Converts ExclusiveFullScreen -> FullScreenWindow (borderless fullscreen) so Windows D3D11
+        /// never auto-minimizes the game when switching monitors or Alt-Tabbing.
+        /// </summary>
+        public static void EnsureNonMinimizingFullscreen(Action<string> log)
+        {
+            if (Application.platform != RuntimePlatform.WindowsPlayer || _isReapplyingNativeMode)
+            {
+                return;
+            }
+            try
+            {
+                if (Screen.fullScreenMode == FullScreenMode.ExclusiveFullScreen)
+                {
+                    _isReapplyingNativeMode = true;
+                    try
+                    {
+                        int w = Screen.width > 0 ? Screen.width : Display.main.systemWidth;
+                        int h = Screen.height > 0 ? Screen.height : Display.main.systemHeight;
+                        Screen.SetResolution(w, h, FullScreenMode.FullScreenWindow);
+                        log?.Invoke($"[PrimaryDisplayAligner] 已将独占全屏转为无边框全屏 ({w}x{h})，防止切屏自动最小化。");
+                    }
+                    finally
+                    {
+                        _isReapplyingNativeMode = false;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                log?.Invoke("[PrimaryDisplayAligner] EnsureNonMinimizingFullscreen 异常: " + ex.Message);
+            }
+        }
+
         public static void Cleanup()
         {
+            if (_runner != null)
+            {
+                _runner.RestoreForegroundNow();
+                _runner = null;
+            }
             if (_runnerObject != null)
             {
                 UnityEngine.Object.Destroy(_runnerObject);
                 _runnerObject = null;
             }
+            _isBackgroundFrozen = false;
         }
 
         private static bool TryGetPrimaryMonitorInfo(out IntPtr hPrimary, out MONITORINFO info)
@@ -261,22 +310,12 @@ namespace L1nkO.PersonaRenamer
                 {
                     var dsm = DisplaySettingsManager.Instance;
                     var mode = dsm.CurrentScreenMode;
-                    if (mode == DisplaySettingsManager.ScreenMode.Fullscreen)
+                    if (mode == DisplaySettingsManager.ScreenMode.Fullscreen ||
+                        mode == DisplaySettingsManager.ScreenMode.Borderless)
                     {
-                        if (ApplyFullscreenMethod != null)
-                        {
-                            ApplyFullscreenMethod.Invoke(dsm, new object[] { false });
-                        }
-                        else
-                        {
-                            Screen.SetResolution(primaryW, primaryH, FullScreenMode.ExclusiveFullScreen);
-                        }
-                        log?.Invoke($"[PrimaryDisplayAligner] 已按游戏原生逻辑恢复全屏 (Fullscreen {primaryW}x{primaryH})");
-                        return;
-                    }
-                    if (mode == DisplaySettingsManager.ScreenMode.Borderless)
-                    {
-                        if (ApplyBorderlessMethod != null)
+                        // Always use FullScreenWindow (borderless fullscreen) on Windows so Alt-Tab /
+                        // clicking another monitor keeps the game visible in place instead of minimizing.
+                        if (ApplyBorderlessMethod != null && mode == DisplaySettingsManager.ScreenMode.Borderless)
                         {
                             ApplyBorderlessMethod.Invoke(dsm, new object[] { false });
                         }
@@ -284,14 +323,14 @@ namespace L1nkO.PersonaRenamer
                         {
                             Screen.SetResolution(primaryW, primaryH, FullScreenMode.FullScreenWindow);
                         }
-                        log?.Invoke($"[PrimaryDisplayAligner] 已按游戏原生逻辑恢复无边框全屏 (Borderless {primaryW}x{primaryH})");
+                        log?.Invoke($"[PrimaryDisplayAligner] 已按防切屏最小化模式应用全屏 (FullScreenWindow {primaryW}x{primaryH})");
                         return;
                     }
                 }
 
                 // Fallback when DisplaySettingsManager not yet ready: use native FullScreenWindow
                 Screen.SetResolution(primaryW, primaryH, FullScreenMode.FullScreenWindow);
-                log?.Invoke($"[PrimaryDisplayAligner] 已恢复全屏模式 ({primaryW}x{primaryH})");
+                log?.Invoke($"[PrimaryDisplayAligner] 已恢复无边框全屏模式 ({primaryW}x{primaryH})");
             }
             finally
             {
@@ -350,33 +389,58 @@ namespace L1nkO.PersonaRenamer
                 return;
             }
 
-            // Fullscreen / Borderless mode: ensure we are on the primary monitor AND NOT stuck in Windowed/MaximizedWindow
+            // Fullscreen / Borderless mode: ensure we are on the primary monitor, NOT stuck in Windowed/MaximizedWindow,
+            // AND NOT in ExclusiveFullScreen (which causes Windows to auto-minimize on focus loss).
             bool stuckWindowed = Screen.fullScreenMode == FullScreenMode.Windowed ||
                                  Screen.fullScreenMode == FullScreenMode.MaximizedWindow;
+            bool isExclusive = Screen.fullScreenMode == FullScreenMode.ExclusiveFullScreen;
             bool wrongMonitor = displays.Count > 1 && hwnd != IntPtr.Zero && curMonitor != hPrimary;
             bool wrongSize = Screen.width != primaryW || Screen.height != primaryH;
 
             if (wrongMonitor)
             {
-                // Temporarily position onto primary monitor without SWP_FRAMECHANGED forcing caption borders,
-                // then immediately invoke the game's native ApplyFullscreen / ApplyBorderless.
                 SetWindowPos(hwnd, IntPtr.Zero, mi.rcMonitor.Left, mi.rcMonitor.Top, primaryW, primaryH, SWP_NOZORDER | SWP_NOACTIVATE);
                 ApplyNativeNonWindowedMode(primaryW, primaryH, log);
             }
-            else if (stuckWindowed || wrongSize)
+            else if (stuckWindowed || isExclusive || wrongSize)
             {
                 ApplyNativeNonWindowedMode(primaryW, primaryH, log);
             }
         }
 
+        /// <summary>
+        /// Persistent runner handling initial primary-monitor alignment plus background freeze/throttle
+        /// when the user switches focus away from the game window.
+        /// </summary>
         private sealed class AlignRunner : MonoBehaviour
         {
             private Action<string> _log;
+            private Coroutine _alignCoroutine;
+
+            // Saved foreground state restored cleanly when focus returns
+            private bool _hasSavedForeground;
+            private float _savedTimeScale = 1f;
+            private int _savedVSyncCount = 1;
+            private int _savedTargetFps = 60;
+            private int _savedRenderInterval = 1;
+            private bool _savedRunInBackground = true;
 
             public void Initialize(Action<string> log)
             {
                 _log = log;
-                StartCoroutine(RunCheckSequence());
+                // Keep game responsive in foreground, and suspend/freeze immediately on focus loss
+                Application.runInBackground = false;
+                RestartAlignment(log);
+            }
+
+            public void RestartAlignment(Action<string> log)
+            {
+                _log = log ?? _log;
+                if (_alignCoroutine != null)
+                {
+                    StopCoroutine(_alignCoroutine);
+                }
+                _alignCoroutine = StartCoroutine(RunCheckSequence());
             }
 
             private IEnumerator RunCheckSequence()
@@ -390,11 +454,7 @@ namespace L1nkO.PersonaRenamer
                 yield return new WaitForSecondsRealtime(0.85f);
                 SafeVerify();
 
-                if (_runnerObject == gameObject)
-                {
-                    _runnerObject = null;
-                }
-                Destroy(gameObject);
+                _alignCoroutine = null;
             }
 
             private void SafeVerify()
@@ -406,6 +466,77 @@ namespace L1nkO.PersonaRenamer
                 catch (Exception ex)
                 {
                     _log?.Invoke("[PrimaryDisplayAligner] 校验异常: " + ex.Message);
+                }
+            }
+
+            private void OnApplicationFocus(bool hasFocus)
+            {
+                if (!hasFocus)
+                {
+                    EnterBackgroundFreeze();
+                }
+                else
+                {
+                    RestoreForegroundNow();
+                }
+            }
+
+            private void OnDestroy()
+            {
+                RestoreForegroundNow();
+            }
+
+            private void EnterBackgroundFreeze()
+            {
+                if (_isBackgroundFrozen) return;
+                try
+                {
+                    // Ensure non-windowed mode is FullScreenWindow so DWM keeps the frozen frame on screen
+                    EnsureNonMinimizingFullscreen(_log);
+
+                    _savedTimeScale = Time.timeScale;
+                    _savedVSyncCount = QualitySettings.vSyncCount;
+                    _savedTargetFps = Application.targetFrameRate;
+                    _savedRenderInterval = Math.Max(1, OnDemandRendering.renderFrameInterval);
+                    _savedRunInBackground = Application.runInBackground;
+                    _hasSavedForeground = true;
+                    _isBackgroundFrozen = true;
+
+                    // Freeze simulation & halt background rendering to minimize CPU/GPU usage
+                    Time.timeScale = 0f;
+                    Application.runInBackground = false;
+                    QualitySettings.vSyncCount = 0;
+                    Application.targetFrameRate = 1;
+                    OnDemandRendering.renderFrameInterval = 60;
+                }
+                catch (Exception ex)
+                {
+                    _log?.Invoke("[PrimaryDisplayAligner] 后台冻结异常: " + ex.Message);
+                }
+            }
+
+            public void RestoreForegroundNow()
+            {
+                if (!_isBackgroundFrozen && !_hasSavedForeground) return;
+                try
+                {
+                    _isBackgroundFrozen = false;
+                    OnDemandRendering.renderFrameInterval = _hasSavedForeground ? Math.Max(1, _savedRenderInterval) : 1;
+                    Time.timeScale = _hasSavedForeground ? _savedTimeScale : 1f;
+                    QualitySettings.vSyncCount = _hasSavedForeground ? _savedVSyncCount : 1;
+                    Application.targetFrameRate = _hasSavedForeground ? _savedTargetFps : 60;
+                    Application.runInBackground = _hasSavedForeground ? _savedRunInBackground : false;
+                    _hasSavedForeground = false;
+
+                    if (DisplaySettingsManager.HasInstance && DisplaySettingsManager.Instance != null)
+                    {
+                        DisplaySettingsManager.Instance.ApplyPerformanceSettings();
+                    }
+                    EnsureNonMinimizingFullscreen(_log);
+                }
+                catch (Exception ex)
+                {
+                    _log?.Invoke("[PrimaryDisplayAligner] 前台恢复异常: " + ex.Message);
                 }
             }
         }
