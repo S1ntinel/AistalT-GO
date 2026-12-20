@@ -84,9 +84,45 @@ After installation, enable **AistalT GO** in **Settings → Mod Manager** and ap
 
 ## 安装方式
 
-1. 从 [GitHub Releases](https://github.com/S1ntinel/AistalT-GO/releases) 下载模组 ZIP，或在仓库选择 **Code → Download ZIP**。
-2. 将压缩包内的 `L1nkO MoD` 文件夹复制到游戏的 `Build/Aistalt_Data/StreamingAssets/Mods/`。仓库 ZIP 中的模组文件夹位于 `mods/` 下。
-3. 启动《幼神 Demo》，打开「设置 → Mod 管理器」，勾选 **AistalT GO** 并应用。
+### 方式一：手动安装
+
+1. 从 [GitHub Releases](https://github.com/S1ntinel/AistalT-GO/releases) 下载最新 `AistalT_GO_v*.zip`，或在仓库选择 **Code → Download ZIP**。
+2. 将压缩包内的 `L1nkO MoD` 文件夹复制到游戏的 `Build/Aistalt_Data/StreamingAssets/Mods/`（仓库源码 ZIP 中的模组位于 `mods/L1nkO MoD`）。
+3. 启动《幼神 Demo》，打开「设置 → Mod 管理器」，勾选 **AistalT GO** 并点击 **应用**。
+
+### 方式二：使用 AI Agent 自动拉取与配置（推荐）
+
+如果你使用 **Claude Code / Codex / Antigravity / Cursor** 等本地 Coding Agent，可直接复制以下指令发送给 Agent，自动完成定位游戏目录、拉取最新版本、部署与完整性校验：
+
+```text
+请从 GitHub 仓库 https://github.com/S1ntinel/AistalT-GO 拉取最新版 AistalT GO Mod 并配置到本机《幼神 Demo》游戏目录：
+1. 先检查 Aistalt.exe 是否正在运行；若正在运行请提醒我关闭，不要强杀进程。
+2. 自动定位本机 Steam 库中的《幼神 Demo》（AppID 5141740，查找 steamapps\appmanifest_5141740.acf 及对应的 steamapps\common\幼神 Demo\Build\Aistalt_Data\StreamingAssets\Mods\）。
+3. 优先通过 GitHub Latest Release（或 git clone https://github.com/S1ntinel/AistalT-GO.git）获取最新 mods/L1nkO MoD 目录，同步到游戏 Mods\L1nkO MoD\（禁止修改 MyMod 与 SODefines）。
+4. 校验目标目录必需文件完整存在：
+   - mod.json（name 为 "AistalT GO"）
+   - image.png
+   - language.csv
+   - Data/story_graph.json
+   - Plugins/L1nkO.PersonaRenamer.dll
+   - Plugins/lib/0Harmony.dll
+5. 输出最终安装路径、版本号与校验结果。
+```
+
+**Agent / PowerShell 快速安装命令示例**（Windows，按实际 Steam 盘符替换 `$GameBuild`）：
+
+```powershell
+$GameBuild = "E:\steam\steamapps\common\幼神 Demo\Build"
+$ModsDir   = Join-Path $GameBuild "Aistalt_Data\StreamingAssets\Mods"
+$TmpDir    = Join-Path $env:TEMP "AistalT-GO-install"
+if (Get-Process -Name "Aistalt" -ErrorAction SilentlyContinue) { throw "请先关闭游戏 Aistalt.exe 后再安装。" }
+if (Test-Path $TmpDir) { Remove-Item -Recurse -Force $TmpDir }
+git clone --depth 1 https://github.com/S1ntinel/AistalT-GO.git $TmpDir
+robocopy (Join-Path $TmpDir "mods\L1nkO MoD") (Join-Path $ModsDir "L1nkO MoD") /MIR /NFL /NDL /NJH /NJS
+Remove-Item -Recurse -Force $TmpDir
+```
+
+> 安装完成后，启动《幼神 Demo》→ **设置 → Mod 管理器** → 勾选 **`AistalT GO`** → 点击 **应用**。人格自定义名称配置文件会自动生成在 `%USERPROFILE%\AppData\LocalLow\Colsalley\Aistalt\PluginData\l1nko.infantgod.personarenamer\persona_names.json`。
 
 ## 许可与声明
 

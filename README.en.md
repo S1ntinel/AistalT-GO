@@ -44,6 +44,48 @@ Your custom names also appear in the persona interface.
 
 ![The persona interface showing the custom Technology name](docs/screenshots/en/persona-names-in-game.png)
 
+## Installation
+
+### Option 1: Manual install
+
+1. Download the latest `AistalT_GO_v*.zip` from [GitHub Releases](https://github.com/S1ntinel/AistalT-GO/releases) (or **Code → Download ZIP**).
+2. Copy the `L1nkO MoD` folder into `<SteamLibrary>/steamapps/common/幼神 Demo/Build/Aistalt_Data/StreamingAssets/Mods/` (located under `mods/L1nkO MoD` in the repository ZIP).
+3. Launch *Infant God Demo* → **Settings → Mod Manager** → enable **AistalT GO** → click **Apply**.
+
+### Option 2: Automated pull & setup with an AI Agent
+
+If you use a local coding agent (**Claude Code / Codex / Antigravity / Cursor**, etc.), copy and send the prompt below to pull the latest release, detect your Steam install path, deploy the mod, and verify all required files automatically:
+
+```text
+Pull the latest AistalT GO mod from https://github.com/S1ntinel/AistalT-GO and install it into my local Infant God Demo game folder:
+1. Check whether Aistalt.exe is running; if so, ask me to close it instead of force-killing it.
+2. Locate Infant God Demo (Steam AppID 5141740 via steamapps\appmanifest_5141740.acf) and its Build\Aistalt_Data\StreamingAssets\Mods\ directory.
+3. Fetch the latest GitHub Release ZIP (or shallow-clone https://github.com/S1ntinel/AistalT-GO.git) and sync mods/L1nkO MoD into Mods\L1nkO MoD\ without touching read-only base folders (MyMod, SODefines).
+4. Verify all required files exist in Mods\L1nkO MoD\:
+   - mod.json (name == "AistalT GO")
+   - image.png
+   - language.csv
+   - Data/story_graph.json
+   - Plugins/L1nkO.PersonaRenamer.dll
+   - Plugins/lib/0Harmony.dll
+5. Report the installed path, version, and verification result.
+```
+
+**PowerShell one-shot install example** (Windows; adjust `$GameBuild` to your Steam library drive):
+
+```powershell
+$GameBuild = "E:\steam\steamapps\common\幼神 Demo\Build"
+$ModsDir   = Join-Path $GameBuild "Aistalt_Data\StreamingAssets\Mods"
+$TmpDir    = Join-Path $env:TEMP "AistalT-GO-install"
+if (Get-Process -Name "Aistalt" -ErrorAction SilentlyContinue) { throw "Please close Aistalt.exe before installing." }
+if (Test-Path $TmpDir) { Remove-Item -Recurse -Force $TmpDir }
+git clone --depth 1 https://github.com/S1ntinel/AistalT-GO.git $TmpDir
+robocopy (Join-Path $TmpDir "mods\L1nkO MoD") (Join-Path $ModsDir "L1nkO MoD") /MIR /NFL /NDL /NJH /NJS
+Remove-Item -Recurse -Force $TmpDir
+```
+
+> After installation, open *Infant God Demo* → **Settings → Mod Manager** → enable **AistalT GO** → click **Apply**. For the full bugfix catalog and upstream porting guide, see [docs/BUGFIX_CATALOG_AND_UPSTREAM_PORTING.md](docs/BUGFIX_CATALOG_AND_UPSTREAM_PORTING.md).
+
 ## License & Notice
 
 Original code, scripts, and documentation of **AistalT GO** in this repository are licensed under the [MIT License](LICENSE). Bundled third-party library `0Harmony.dll` remains under its own license (`mods/L1nkO MoD/Plugins/lib/HarmonyX-LICENSE.txt`).
