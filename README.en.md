@@ -54,7 +54,7 @@ Your custom names also appear in the persona interface.
 
 ### Option 2: Automated pull & setup with an AI Agent
 
-If you use a local coding agent (**Claude Code / Codex / Antigravity / Cursor**, etc.), copy and send the prompt below to pull the latest release, detect your Steam install path, deploy the mod, and verify all required files automatically:
+If you use a local coding agent (** DSH / Claude Code / Codex / Antigravity **, etc.), copy and send the prompt below to pull the latest release, detect your Steam install path, deploy the mod, and verify all required files automatically:
 
 ```text
 Pull the latest AistalT GO mod from https://github.com/S1ntinel/AistalT-GO and install it into my local Infant God Demo game folder:
