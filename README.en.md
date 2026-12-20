@@ -15,7 +15,7 @@
 |---|---|
 | **Interactive Story Flowchart (`Flowchart`)** | Native pixel-art entry in the bottom-left **Start** menu (hotkey `F8`); organizes all **806 playable nodes / 7 routes / 46 sub-groups** around main & side characters with zero node overlap or edge collisions; includes a draggable mini-map, save-progress Spoiler Mask filtering, per-slot snapshot isolation, and Aistalt's initial outfit portrait |
 | **Save-Safe Reusable LiveStream Replay (`MishioLive.exe`)** | Opens a movable floating desktop window (Left: Aistalt monitor, Right: dynamic guest monitor, Bottom: dialogue box & Right: choices/branches); **never writes to save history or mutates active save variables**; jumping again from the flowchart refreshes the existing window in-place; supports `Space` / `Enter` / `→` advance, `←` / `Backspace` rewind, and **Full Script** log view; separates Aistalt's real spoken lines ("Aistalt" + initial default portrait) from internal 4-persona discussions (custom persona IDs + native impression colors + initial persona portraits) |
-| **Custom Persona Names** | Rename all four initial personas (**Empathy / Tech / Troll / Kitsch**) directly in **Settings**, syncing live across dialogue, choices, mind map, skill checks, replay window, and static UI |
+| **Custom Persona Names & Tagline Optimization** | Rename all four initial personas (**Empathy / Tech / Troll / Kitsch**) directly in **Settings**, syncing live across the **Day 1 System Initialization selector**, mind map, dialogue, choices, skill checks, replay window, and static UI; also refines the initial module taglines for cleaner, streamer-friendly presentation across all 11 languages |
 | **Startup, Display & Stability Optimizations** | Overlaps YarnProject, flowchart, skin PNG, and font preloading with game startup & the author logo animation (eliminating the ~3s post-logo blank pause); aligns multi-monitor startup to the primary display, keeps fullscreen non-minimizing (`FullScreenWindow`) on Alt-Tab/focus switch, freezes visuals & throttles CPU/GPU in background; fixes black-background portraits, stacked outfit descriptions on save reload, missing shop album covers & album unlocks, 0-choice soft-locks, multilingual quest layering, `Esc` exit leak, and hotkey bleed-through |
 | **Full 11-Language Localization** | Covers `zh-CN` / `zh-TW` / `en` / `ja` / `ko` / `ru` / `de` / `fr` / `es-US` / `pt-BR` / `bg` (including localized Mod Manager descriptions, 64 Flowchart UI keys, French Hangul-paste fixes, and missing Yarn/I2/FGUI strings — verified across 270,000+ strings with zero exceptions) |
 
@@ -59,13 +59,17 @@ Choose **Full Script** to read the full scene transcript (with color-coded separ
 
 ![Full Script view with a scene transcript and its choices](docs/screenshots/en/live-replay-full-script.png)
 
-### Custom Persona Names
+### Custom Persona Names & Module Description Polish
 
 Open **Settings** and edit the fields next to the four portraits under **Persona Names**. Click **Reset** to restore default names.
 
 ![Settings with four Persona Names fields and a Reset button](docs/screenshots/en/persona-names-settings.png)
 
-Your custom names sync across the mind map, dialogue, and replay views.
+On the Day 1 **System Initialization** persona selection screen, your four custom module IDs (e.g., `this` / `is` / `A` / `TeST`) take effect immediately alongside refined, streamer-friendly module taglines (*Deep Listening, Gentle Control* / *Rational Analysis, Rigorous Fact-Check* / *Sharp Roasts, Right to the Point* / *Lighthearted Fun, Maximum Vibes*).
+
+![System Initialization screen showing custom persona IDs and streamer-friendly module descriptions](docs/screenshots/en/persona-init-custom.png)
+
+Your custom names also sync across the mind map, dialogue, and replay views.
 
 ![The persona interface showing the custom Technology name](docs/screenshots/en/persona-names-in-game.png)
 
