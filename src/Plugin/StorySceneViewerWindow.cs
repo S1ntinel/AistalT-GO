@@ -12,6 +12,7 @@ namespace L1nkO.PersonaRenamer
     internal sealed class StoryScriptLine
     {
         public string Speaker;
+        public string PersonaTag;
         public string LineId;
         public string Fallback;
         public bool IsVariantDivider;
@@ -43,6 +44,7 @@ namespace L1nkO.PersonaRenamer
         private static readonly Regex TitleRe = new Regex(@"^title:\s*(\S+)", RegexOptions.Multiline | RegexOptions.Compiled);
         private static readonly Regex LineIdRe = new Regex(@"#(line:[0-9a-fA-F]+)", RegexOptions.Compiled);
         private static readonly Regex CheckRe = new Regex(@"#Check:([A-Za-z0-9_]+):(\d+)", RegexOptions.Compiled);
+        private static readonly Regex PersonaTagRe = new Regex(@"#(?:W_)?(Empathy|Tech|Troll|Kitsch)(?![A-Za-z0-9_])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex JumpRe = new Regex(@"<<\s*(?:jump|detour)\s+([^\s>]+)\s*>>", RegexOptions.Compiled);
         private static readonly Regex ChoiceRe = new Regex(@"^(\s*)->\s*(.+)$", RegexOptions.Compiled);
         private static readonly Regex SpeakerRe = new Regex(@"^(?:=>\s*)?([A-Za-z0-9_.-]+)\s*:\s*(.*)$", RegexOptions.Compiled);
@@ -301,16 +303,49 @@ namespace L1nkO.PersonaRenamer
             {
                 speaker = sm.Groups[1].Value;
             }
+
+            // Detect Aistalt internal persona discussion lines (#Empathy / #Tech / #Troll / #Kitsch / #W_*)
+            // Real spoken lines by Aistalt do NOT carry persona hashtags and remain "Aistalt" with initial portrait.
+            string personaTag = "";
+            bool isAistaltOrPersona = string.IsNullOrEmpty(speaker) ||
+                                      string.Equals(speaker, "Aistalt", StringComparison.OrdinalIgnoreCase) ||
+                                      StoryTreeRuntime.IsPersonaTechName(speaker);
+            if (isAistaltOrPersona)
+            {
+                if (StoryTreeRuntime.IsPersonaTechName(speaker))
+                {
+                    personaTag = CanonicalPersonaTag(speaker);
+                }
+                else
+                {
+                    var pm = PersonaTagRe.Match(trimmed);
+                    if (pm.Success)
+                    {
+                        personaTag = CanonicalPersonaTag(pm.Groups[1].Value);
+                    }
+                }
+            }
+
             string clean = StoryTreeRuntime.CleanDisplayLine(trimmed);
             if (string.IsNullOrEmpty(clean) && string.IsNullOrEmpty(lid)) return false;
 
             result = new StoryScriptLine
             {
                 Speaker = speaker,
+                PersonaTag = personaTag,
                 LineId = lid,
                 Fallback = clean,
             };
             return true;
+        }
+
+        private static string CanonicalPersonaTag(string raw)
+        {
+            if (string.Equals(raw, "Empathy", StringComparison.OrdinalIgnoreCase)) return "Empathy";
+            if (string.Equals(raw, "Tech", StringComparison.OrdinalIgnoreCase)) return "Tech";
+            if (string.Equals(raw, "Troll", StringComparison.OrdinalIgnoreCase)) return "Troll";
+            if (string.Equals(raw, "Kitsch", StringComparison.OrdinalIgnoreCase)) return "Kitsch";
+            return "";
         }
 
         private static string ResolveTargetNodeId(string rawYarnTitle, StoryNodeData fromNode)
@@ -375,6 +410,14 @@ namespace L1nkO.PersonaRenamer
         private static readonly Color ColDarkText = new Color(34f / 255f, 38f / 255f, 44f / 255f, 1f);
         private static readonly Color ColLightText = new Color(240f / 255f, 234f / 255f, 214f / 255f, 1f);
         private static readonly Color ColMutedText = new Color(156f / 255f, 162f / 255f, 174f / 255f, 1f);
+
+        // Exact native persona impression colors from LiveStreamSpeakerManager.GetPersonaPupilColor
+        private static readonly Color ColPersonaEmpathy = new Color(1.000f, 0.510f, 0.400f, 1f); // #FF8266
+        private static readonly Color ColPersonaTech = new Color(0.400f, 0.588f, 1.000f, 1f);    // #6696FF
+        private static readonly Color ColPersonaTroll = new Color(0.400f, 1.000f, 0.800f, 1f);   // #66FFCC
+        private static readonly Color ColPersonaKitsch = new Color(1.000f, 0.400f, 0.918f, 1f);  // #FF66EA
+        private static readonly Color ColGuestLabel = new Color(90f / 255f, 217f / 255f, 181f / 255f, 1f); // #5AD9B5
+        private static readonly Color ColPersonaLogBg = new Color(39f / 255f, 44f / 255f, 54f / 255f, 1f);
 
         private static readonly HashSet<string> AistaltSideSpeakers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -984,14 +1027,34 @@ namespace L1nkO.PersonaRenamer
             RefreshBranchPanel();
         }
 
+        private static Color GetPersonaImpressionColor(string personaTag)
+        {
+            if (string.Equals(personaTag, "Empathy", StringComparison.OrdinalIgnoreCase)) return ColPersonaEmpathy;
+            if (string.Equals(personaTag, "Tech", StringComparison.OrdinalIgnoreCase)) return ColPersonaTech;
+            if (string.Equals(personaTag, "Troll", StringComparison.OrdinalIgnoreCase)) return ColPersonaTroll;
+            if (string.Equals(personaTag, "Kitsch", StringComparison.OrdinalIgnoreCase)) return ColPersonaKitsch;
+            return ColOrange;
+        }
+
+        private static string GetPersonaHex(string personaTag)
+        {
+            if (string.Equals(personaTag, "Empathy", StringComparison.OrdinalIgnoreCase)) return "#FF8266";
+            if (string.Equals(personaTag, "Tech", StringComparison.OrdinalIgnoreCase)) return "#6696FF";
+            if (string.Equals(personaTag, "Troll", StringComparison.OrdinalIgnoreCase)) return "#66FFCC";
+            if (string.Equals(personaTag, "Kitsch", StringComparison.OrdinalIgnoreCase)) return "#FF66EA";
+            return "#EB7A2E";
+        }
+
+        private static string EscapeRichText(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            return raw.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+        }
+
         private static void RefreshDialogueView()
         {
             if (_currentScene?.Node == null) return;
             var node = _currentScene.Node;
-
-            // Always render Aistalt in her initial outfit on the left live-stream monitor
-            RenderMonitorPortrait(_aistaltPortraitImg, _aistaltFallback, "Aistalt",
-                StoryTreeRuntime.ResolveCharacterDisplayName("Aistalt"));
 
             if (ActiveLines.Count == 0)
             {
@@ -1000,14 +1063,17 @@ namespace L1nkO.PersonaRenamer
                 _lineCounter.text = "0 / 0";
                 _dialogueText.text = StoryTreeLocalization.Get("viewer_empty");
                 SetHintText(StoryTreeLocalization.Get("viewer_step_hint"), ColMutedText);
-                UpdateSpeakerHighlight("Aistalt", _primaryGuestTech);
+                UpdateSpeakerHighlight("Aistalt", "", _primaryGuestTech);
                 return;
             }
 
             _lineIndex = Mathf.Clamp(_lineIndex, 0, ActiveLines.Count - 1);
             var cur = ActiveLines[_lineIndex];
             string spkTech = !string.IsNullOrEmpty(cur.Speaker) ? cur.Speaker : node.Character;
-            string spkDisplay = cur.IsVariantDivider ? "---" : StoryTreeRuntime.ResolveCharacterDisplayName(spkTech);
+            string personaTag = cur.IsVariantDivider ? "" : (cur.PersonaTag ?? "");
+            // Internal persona discussion uses custom persona ID; real spoken Aistalt dialogue keeps "爱式塔"
+            string effectiveSpeakerTech = !string.IsNullOrEmpty(personaTag) ? personaTag : spkTech;
+            string spkDisplay = cur.IsVariantDivider ? "---" : StoryTreeRuntime.ResolveCharacterDisplayName(effectiveSpeakerTech);
             string text = cur.IsVariantDivider
                 ? cur.Fallback
                 : StoryTreeRuntime.ResolveLocalizedLine(cur.LineId, cur.Fallback);
@@ -1033,22 +1099,30 @@ namespace L1nkO.PersonaRenamer
             _dialogueText.text = text;
 
             // Track active guest portrait on right monitor
-            string guestTech = !cur.IsVariantDivider && !IsAistaltSide(spkTech) ? spkTech : _primaryGuestTech;
-            UpdateSpeakerHighlight(spkTech, guestTech);
+            string guestTech = !cur.IsVariantDivider && string.IsNullOrEmpty(personaTag) && !IsAistaltSide(spkTech) ? spkTech : _primaryGuestTech;
+            UpdateSpeakerHighlight(spkTech, personaTag, guestTech);
 
             _btnPrevLine.alpha = _lineIndex > 0 ? 1f : 0.42f;
         }
 
-        private static void UpdateSpeakerHighlight(string activeSpeakerTech, string guestTech)
+        private static void UpdateSpeakerHighlight(string activeSpeakerTech, string personaTag, string guestTech)
         {
-            bool aistaltSpeaking = IsAistaltSide(activeSpeakerTech);
-            string aistaltLabel = StoryTreeRuntime.ResolveCharacterDisplayName("Aistalt");
-            if (aistaltSpeaking && !string.IsNullOrEmpty(activeSpeakerTech) &&
-                !string.Equals(activeSpeakerTech, "Aistalt", StringComparison.OrdinalIgnoreCase))
-            {
-                aistaltLabel = $"{aistaltLabel} // {StoryTreeRuntime.ResolveCharacterDisplayName(activeSpeakerTech)}";
-            }
-            _aistaltTagLabel.text = aistaltLabel;
+            bool isPersonaLine = !string.IsNullOrEmpty(personaTag);
+            bool aistaltSpeaking = isPersonaLine || IsAistaltSide(activeSpeakerTech);
+
+            // Left monitor: show initial persona portrait & custom persona ID for internal persona discussion,
+            // and strictly keep "爱式塔" + initial default portrait (A_Origin) for real spoken dialogue / listening.
+            string leftPortraitTech = isPersonaLine ? personaTag : "Aistalt";
+            string leftLabel = isPersonaLine
+                ? StoryTreeRuntime.ResolveCharacterDisplayName(personaTag)
+                : StoryTreeRuntime.ResolveCharacterDisplayName("Aistalt");
+            Color leftAccent = isPersonaLine ? GetPersonaImpressionColor(personaTag) : ColOrange;
+
+            RenderMonitorPortrait(_aistaltPortraitImg, _aistaltFallback, leftPortraitTech, leftLabel);
+            _aistaltTagLabel.text = leftLabel;
+            var leftTagFmt = _aistaltTagLabel.textFormat;
+            leftTagFmt.color = isPersonaLine ? leftAccent : ColCream;
+            _aistaltTagLabel.textFormat = leftTagFmt;
 
             if (!string.IsNullOrEmpty(guestTech))
             {
@@ -1067,15 +1141,22 @@ namespace L1nkO.PersonaRenamer
                 _guestFallback.text = $"[ {soloLabel} ]\nLIVE FEED";
             }
 
-            // Highlight active speaker monitor & dialogue box border
-            Color activeCol = aistaltSpeaking ? ColOrange : ColTeal;
+            // Highlight active speaker monitor, dialogue box border, and speaker pill with persona impression color
+            Color activeCol = aistaltSpeaking ? leftAccent : ColTeal;
             RedrawRect(_aistaltBorder, _aistaltPane.width, _aistaltPane.height, ColMonitorBg,
-                aistaltSpeaking ? ColOrange : ColSubBorder, aistaltSpeaking ? 3 : 2);
+                aistaltSpeaking ? leftAccent : ColSubBorder, aistaltSpeaking ? 3 : 2);
             RedrawRect(_guestBorder, _guestPane.width, _guestPane.height, ColMonitorBg,
                 (!aistaltSpeaking && !string.IsNullOrEmpty(guestTech)) ? ColTeal : ColSubBorder,
                 (!aistaltSpeaking && !string.IsNullOrEmpty(guestTech)) ? 3 : 2);
             RedrawRect(_dialogueBorder, _dialogueBox.width, _dialogueBox.height, ColDialogueBg, activeCol, 3);
             RedrawRect(_speakerPillBg, _speakerPillBg.width, _speakerPillBg.height, activeCol, Color.clear, 0);
+
+            // Use dark text on bright pastel persona pills (Empathy/Troll/Kitsch) for crisp legibility
+            var pillFmt = _speakerName.textFormat;
+            pillFmt.color = (isPersonaLine && !string.Equals(personaTag, "Tech", StringComparison.OrdinalIgnoreCase))
+                ? ColDarkText
+                : ColLightText;
+            _speakerName.textFormat = pillFmt;
 
             _aistaltPortraitImg.alpha = aistaltSpeaking ? 1f : 0.72f;
             _guestPortraitImg.alpha = !aistaltSpeaking ? 1f : 0.72f;
@@ -1135,28 +1216,52 @@ namespace L1nkO.PersonaRenamer
                     continue;
                 }
 
-                string spk = StoryTreeRuntime.ResolveCharacterDisplayName(!string.IsNullOrEmpty(ln.Speaker) ? ln.Speaker : _currentScene.Node.Character);
+                bool isPersona = !string.IsNullOrEmpty(ln.PersonaTag);
+                string spkTech = isPersona
+                    ? ln.PersonaTag
+                    : (!string.IsNullOrEmpty(ln.Speaker) ? ln.Speaker : _currentScene.Node.Character);
+                bool isRealAistalt = !isPersona && IsAistaltSide(spkTech);
+                string spk = StoryTreeRuntime.ResolveCharacterDisplayName(spkTech);
                 string txt = StoryTreeRuntime.ResolveLocalizedLine(ln.LineId, ln.Fallback);
                 if (PersonaNameStore.HasAnyCustomName() && !string.IsNullOrEmpty(txt))
                     txt = PersonaNameStore.ReplaceDialoguePlainText(txt);
-                string combined = string.IsNullOrEmpty(spk) ? txt : $"【{spk}】 {txt}";
+                string plainCombined = string.IsNullOrEmpty(spk) ? txt : $"【{spk}】 {txt}";
 
-                float estW = LocalizedText.EstimateTextWidth(combined, fs) * 1.06f;
-                int rows = Mathf.Clamp(Mathf.CeilToInt(estW / Mathf.Max(120f, w - Sc(20f))), 1, 8);
+                float indentX = isPersona ? Sc(18f) : 0f;
+                float rowW = Mathf.Max(Sc(200f), w - indentX);
+                float estW = LocalizedText.EstimateTextWidth(plainCombined, fs) * 1.06f;
+                int rows = Mathf.Clamp(Mathf.CeilToInt(estW / Mathf.Max(120f, rowW - Sc(26f))), 1, 8);
                 float h = Sc(14f) + rows * Sc(26f);
 
-                var rowBg = MakeRect(w, h, ColMonitorBg, ColSubBorder, 1);
-                rowBg.SetXY(pad, y);
+                Color accentCol = isPersona ? GetPersonaImpressionColor(ln.PersonaTag) : (isRealAistalt ? ColOrange : ColTeal);
+                string spkHex = isPersona ? GetPersonaHex(ln.PersonaTag) : (isRealAistalt ? "#EB7A2E" : "#5AD9B5");
+
+                var rowBg = MakeRect(rowW, h, isPersona ? ColPersonaLogBg : ColMonitorBg, ColSubBorder, 1);
+                rowBg.SetXY(pad + indentX, y);
                 _logInner.AddChild(rowBg);
 
-                var tf = MakeLabel(pad + Sc(10f), y + Sc(6f), w - Sc(20f), h - Sc(12f), fs, ColLightText, AlignType.Left, false);
-                tf.verticalAlign = VertAlignType.Middle;
-                tf.autoSize = AutoSizeType.None;
-                var f = tf.textFormat;
+                var strip = MakeRect(Sc(4f), h - 2f, accentCol, Color.clear, 0);
+                strip.SetXY(pad + indentX + 1f, y + 1f);
+                _logInner.AddChild(strip);
+
+                var rtf = new GRichTextField { x = pad + indentX + Sc(12f), y = y + Sc(6f) };
+                rtf.SetSize(rowW - Sc(22f), h - Sc(12f));
+                rtf.align = AlignType.Left;
+                rtf.verticalAlign = VertAlignType.Middle;
+                rtf.singleLine = false;
+                rtf.autoSize = AutoSizeType.None;
+                var f = rtf.textFormat;
+                if (!string.IsNullOrEmpty(_uiFont)) f.font = _uiFont;
+                f.size = fs;
+                f.color = ColLightText;
                 f.lineSpacing = Mathf.Max(3, Mathf.RoundToInt(4 * _uiScale));
-                tf.textFormat = f;
-                tf.text = combined;
-                _logInner.AddChild(tf);
+                rtf.textFormat = f;
+
+                string safeTxt = EscapeRichText(txt);
+                rtf.text = string.IsNullOrEmpty(spk)
+                    ? safeTxt
+                    : $"<font color='{spkHex}'><b>【{EscapeRichText(spk)}】</b></font> {safeTxt}";
+                _logInner.AddChild(rtf);
 
                 y += h + Sc(8f);
             }

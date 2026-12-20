@@ -50,9 +50,9 @@ namespace L1nkO.PersonaRenamer
         private static FieldInfo _lineProviderField;
         private static MethodInfo _getLocalizedStringMethod;
         private static bool _lineProviderResolved;
-        private static Sprite _aistaltInitialPortrait;
-        private static Texture2D _aistaltDiskTexture;
-        private static bool _aistaltPortraitTried;
+        private static readonly Dictionary<string, Sprite> AistaltSkinPortraits = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> AistaltSkinTried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly List<Texture2D> LoadedDiskTextures = new List<Texture2D>();
         private static readonly FieldInfo CurrentActiveSlotField =
             AccessTools.Field(typeof(SaveSystem), "currentActiveSlot");
 
@@ -875,6 +875,18 @@ namespace L1nkO.PersonaRenamer
         internal static string ResolveCharacterDisplayName(string techName)
         {
             if (string.IsNullOrEmpty(techName)) return "";
+            if (IsPersonaTechName(techName))
+            {
+                if (PersonaNameStore.TryGetByTechName(techName, out var custom) && !string.IsNullOrEmpty(custom))
+                {
+                    return custom;
+                }
+                string defPersona = PersonaNameStore.GetDefaultPersonaName(techName);
+                if (!string.IsNullOrEmpty(defPersona))
+                {
+                    return defPersona;
+                }
+            }
             string overrideKey = "char_" + techName;
             if (StoryTreeLocalization.HasKey(overrideKey))
             {
@@ -902,13 +914,21 @@ namespace L1nkO.PersonaRenamer
             return techName;
         }
 
+        internal static bool IsPersonaTechName(string techName)
+        {
+            return string.Equals(techName, "Empathy", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(techName, "Tech", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(techName, "Troll", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(techName, "Kitsch", StringComparison.OrdinalIgnoreCase);
+        }
+
         internal static Sprite ResolveCharacterPortrait(string techName)
         {
             if (string.IsNullOrEmpty(techName)) return null;
-            if (string.Equals(techName, "Aistalt", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(techName, "Aistalt", StringComparison.OrdinalIgnoreCase) || IsPersonaTechName(techName))
             {
-                var initSkin = ResolveAistaltInitialSkinPortrait();
-                if (initSkin != null) return initSkin;
+                var skinSp = ResolveAistaltSkinPortrait(techName);
+                if (skinSp != null) return skinSp;
             }
             try
             {
@@ -921,12 +941,26 @@ namespace L1nkO.PersonaRenamer
             return null;
         }
 
-        internal static Sprite ResolveAistaltInitialSkinPortrait()
-        {
-            if (_aistaltInitialPortrait != null) return _aistaltInitialPortrait;
-            if (_aistaltPortraitTried) return null;
+        internal static Sprite ResolveAistaltInitialSkinPortrait() => ResolveAistaltSkinPortrait("Aistalt");
 
-            // 1. Resolve from live DecorationManager (Skin_Normal / IsInitial && IsSkinType)
+        internal static Sprite ResolveAistaltSkinPortrait(string techName)
+        {
+            string key = string.IsNullOrEmpty(techName) ? "Aistalt" : techName;
+            if (AistaltSkinPortraits.TryGetValue(key, out var cached) && cached != null)
+                return cached;
+            if (AistaltSkinTried.Contains(key))
+                return null;
+
+            string skinTech;
+            string pngName;
+            bool matchInitial = false;
+            if (string.Equals(key, "Empathy", StringComparison.OrdinalIgnoreCase)) { skinTech = "Skin_Empathy"; pngName = "A_Empathy"; }
+            else if (string.Equals(key, "Tech", StringComparison.OrdinalIgnoreCase)) { skinTech = "Skin_Tech"; pngName = "A_Tech"; }
+            else if (string.Equals(key, "Troll", StringComparison.OrdinalIgnoreCase)) { skinTech = "Skin_Troll"; pngName = "A_Troll"; }
+            else if (string.Equals(key, "Kitsch", StringComparison.OrdinalIgnoreCase)) { skinTech = "Skin_Kitsch"; pngName = "A_Kitsch"; }
+            else { skinTech = "Skin_Normal"; pngName = "A_Origin"; matchInitial = true; }
+
+            // 1. Resolve from live DecorationManager (Skin_Normal / Skin_Empathy / Skin_Tech / Skin_Troll / Skin_Kitsch)
             try
             {
                 var dmType = AccessTools.TypeByName("InfantGod.Animation.DecorationManager");
@@ -950,20 +984,20 @@ namespace L1nkO.PersonaRenamer
                                 bool isInit = (AccessTools.Property(t, "IsInitial")?.GetValue(dec, null) as bool?) == true;
                                 var icon = AccessTools.Property(t, "Icon")?.GetValue(dec, null) as Sprite;
                                 if (icon == null) continue;
-                                if (string.Equals(tech, "Skin_Normal", StringComparison.OrdinalIgnoreCase))
+                                if (string.Equals(tech, skinTech, StringComparison.OrdinalIgnoreCase))
                                 {
-                                    _aistaltInitialPortrait = icon;
-                                    return _aistaltInitialPortrait;
+                                    AistaltSkinPortraits[key] = icon;
+                                    return icon;
                                 }
-                                if (isInit && fallbackInitial == null)
+                                if (matchInitial && isInit && fallbackInitial == null)
                                 {
                                     fallbackInitial = icon;
                                 }
                             }
                             if (fallbackInitial != null)
                             {
-                                _aistaltInitialPortrait = fallbackInitial;
-                                return _aistaltInitialPortrait;
+                                AistaltSkinPortraits[key] = fallbackInitial;
+                                return fallbackInitial;
                             }
                         }
                     }
@@ -971,20 +1005,20 @@ namespace L1nkO.PersonaRenamer
             }
             catch { }
 
-            // 2. Fallback: Unity Resources sprite path matching Skin_Normal.json ("Art/UI/Icon/Decoration/Skin/A_Origin")
+            // 2. Fallback: Unity Resources sprite path ("Art/UI/Icon/Decoration/Skin/A_*")
             try
             {
-                var resSprite = Resources.Load<Sprite>("Art/UI/Icon/Decoration/Skin/A_Origin");
+                var resSprite = Resources.Load<Sprite>("Art/UI/Icon/Decoration/Skin/" + pngName);
                 if (resSprite != null)
                 {
-                    _aistaltInitialPortrait = resSprite;
-                    return _aistaltInitialPortrait;
+                    AistaltSkinPortraits[key] = resSprite;
+                    return resSprite;
                 }
             }
             catch { }
 
-            // 3. Fallback: Load A_Origin.png directly from StreamingAssets/Mods/SODefines with crisp Point filtering
-            _aistaltPortraitTried = true;
+            // 3. Fallback: Load A_*.png directly from StreamingAssets/Mods/SODefines with crisp Point filtering
+            AistaltSkinTried.Add(key);
             try
             {
                 var candidates = new List<string>();
@@ -993,7 +1027,7 @@ namespace L1nkO.PersonaRenamer
                     if (!string.IsNullOrEmpty(Application.streamingAssetsPath))
                     {
                         candidates.Add(Path.Combine(Application.streamingAssetsPath,
-                            "Mods", "SODefines", "Sprites", "Resources", "Art", "UI", "Icon", "Decoration", "Skin", "A_Origin.png"));
+                            "Mods", "SODefines", "Sprites", "Resources", "Art", "UI", "Icon", "Decoration", "Skin", pngName + ".png"));
                     }
                 }
                 catch { }
@@ -1004,7 +1038,7 @@ namespace L1nkO.PersonaRenamer
                     if (modsDir != null)
                     {
                         candidates.Add(Path.Combine(modsDir.FullName,
-                            "SODefines", "Sprites", "Resources", "Art", "UI", "Icon", "Decoration", "Skin", "A_Origin.png"));
+                            "SODefines", "Sprites", "Resources", "Art", "UI", "Icon", "Decoration", "Skin", pngName + ".png"));
                     }
                 }
                 catch { }
@@ -1016,17 +1050,18 @@ namespace L1nkO.PersonaRenamer
                     var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
                     if (ImageConversion.LoadImage(tex, bytes))
                     {
-                        _aistaltDiskTexture = tex;
-                        _aistaltInitialPortrait = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
-                        _log?.Invoke("[StoryTree] 已从 A_Origin.png 加载爱式塔初始服装立绘。");
-                        return _aistaltInitialPortrait;
+                        LoadedDiskTextures.Add(tex);
+                        var sp = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                        AistaltSkinPortraits[key] = sp;
+                        _log?.Invoke($"[StoryTree] 已从 {pngName}.png 加载立绘 ({key})。");
+                        return sp;
                     }
                     UnityEngine.Object.Destroy(tex);
                 }
             }
             catch (Exception ex)
             {
-                _log?.Invoke("[StoryTree] 加载爱式塔初始服装立绘失败: " + ex.Message);
+                _log?.Invoke($"[StoryTree] 加载立绘 {pngName}.png 失败: {ex.Message}");
             }
 
             return null;
@@ -1034,13 +1069,16 @@ namespace L1nkO.PersonaRenamer
 
         internal static void CleanupPortraitCache()
         {
-            _aistaltInitialPortrait = null;
-            _aistaltPortraitTried = false;
-            if (_aistaltDiskTexture != null)
+            AistaltSkinPortraits.Clear();
+            AistaltSkinTried.Clear();
+            for (int i = 0; i < LoadedDiskTextures.Count; i++)
             {
-                UnityEngine.Object.Destroy(_aistaltDiskTexture);
-                _aistaltDiskTexture = null;
+                if (LoadedDiskTextures[i] != null)
+                {
+                    UnityEngine.Object.Destroy(LoadedDiskTextures[i]);
+                }
             }
+            LoadedDiskTextures.Clear();
         }
 
         internal static string CleanDisplayLine(string raw)

@@ -16,7 +16,7 @@ namespace L1nkO.PersonaRenamer
     [AistaltPlugin(
         Id = "l1nko.infantgod.personarenamer",
         Name = "AistalT GO",
-        Version = "1.0.1",
+        Version = "1.0.2",
         Author = "L1nkO",
         ApiVersion = "1.5",
         Description = "用剧情树查看分支，独立回放剧情且不改变存档进度，自定义四个人格名称。包含直播界面优化，支持 11 种语言。"
@@ -35,6 +35,7 @@ namespace L1nkO.PersonaRenamer
 
             PersonaNameStore.Initialize(context.DataPath);
             PersonaNameStore.Changed += StaticUiTextRewriter.RefreshAllTracked;
+            PersonaNameStore.Changed += StorySceneViewerWindow.RefreshIfOpen;
             StoryTreeRuntime.Initialize(context.DataPath, typeof(PersonaRenamerPlugin).Assembly.Location, msg => context.Log(msg));
             _patchHandle = HarmonyBridge.Apply(context);
             PrimaryDisplayAligner.EnsurePrimaryDisplay(msg => context.Log(msg));
@@ -53,6 +54,7 @@ namespace L1nkO.PersonaRenamer
             try
             {
                 PersonaNameStore.Changed -= StaticUiTextRewriter.RefreshAllTracked;
+                PersonaNameStore.Changed -= StorySceneViewerWindow.RefreshIfOpen;
                 StaticUiTextRewriter.ClearTracking();
                 StartMenuInjector.Cleanup();
                 PrimaryDisplayAligner.Cleanup();
