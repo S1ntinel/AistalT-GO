@@ -128,3 +128,16 @@ scripts/prepare-codex-handoff.sh
 scripts/codex-handoff-resume.sh
 scripts/repo-harness/
 # END: claude-runtime-temp
+
+# Local Repo Harness workflow files
+/.ai/
+/.claude/
+/deploy/
+/plans/
+/tasks/
+/AGENTS.md
+/CLAUDE.md
+/docs/architecture/
+/docs/reference-configs/
+/docs/researches/README.md
+/docs/spec.md
