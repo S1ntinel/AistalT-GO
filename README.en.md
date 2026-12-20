@@ -6,8 +6,8 @@ A mod for **Infant God Demo**. Explore story branches, replay scenes without cha
 
 ## Installation
 
-1. Download `AistalT_GO_v*.zip` from [GitHub Releases](https://github.com/S1ntinel/AistalT-GO/releases).
-2. Extract the `L1nkO MoD` folder into the game's `Build/Aistalt_Data/StreamingAssets/Mods/` directory.
+1. Download the mod ZIP from [GitHub Releases](https://github.com/S1ntinel/AistalT-GO/releases), or choose **Code → Download ZIP** on the repository page.
+2. Extract the `L1nkO MoD` folder into the game's `Build/Aistalt_Data/StreamingAssets/Mods/` directory. In the repository ZIP, the mod folder is inside `mods/`.
 3. Launch the game, open **Settings → Mod Manager**, enable **AistalT GO**, and apply the change.
 
 ## Flowchart and spoiler protection

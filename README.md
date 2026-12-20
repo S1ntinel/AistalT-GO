@@ -76,41 +76,12 @@ After installation, enable **AistalT GO** in **Settings → Mod Manager** and ap
 | `←` / `Backspace` | 直播回放浮窗：回退上一句 |
 | `Esc` | 优先关闭剧情树，其次关闭直播回放浮窗（不误触退出游戏） |
 
-## 安装方式 / Installation
+## 安装方式
 
-### 方式一：Steam 创意工坊 / 游戏内 Mod 管理器（推荐）
-1. 在 **《幼神 Demo》Steam 创意工坊** 订阅 **AistalT GO**（或在游戏内 `设置 → Mod 管理器 → Workshop` 订阅）。
-2. 在游戏内打开 **设置 → Mod 管理器**，勾选 **`AistalT GO`**，点击 **应用 (Apply)** 即可生效。
-
-### 方式二：GitHub Release 手动安装
-1. 前往 [Releases](../../releases) 下载最新的 `AistalT_GO_v*.zip`。
-2. 解压到游戏目录：
-   ```text
-   <Steam库>\steamapps\common\幼神 Demo\Build\Aistalt_Data\StreamingAssets\Mods\L1nkO MoD\
-   ```
-3. 启动游戏 → **设置 → Mod 管理器** → 勾选 **`AistalT GO`** → 点击 **应用 (Apply)**。
-
-## 从源码编译 / Build from Source
-
-要求：Windows + .NET SDK / Roslyn `csc` + 已安装《幼神 Demo》（默认路径 `E:\steam\steamapps\common\幼神 Demo\Build`）。
-
-```powershell
-# 编译 C# 插件并单向同步至游戏 Mods 目录
-powershell -ExecutionPolicy Bypass -File .\tools\build_and_sync.ps1
-
-# 生成纯净发布包（ZIP + Steam Workshop 上传目录与 VDF）
-powershell -ExecutionPolicy Bypass -File .\tools\package_release.ps1
-```
-
-## 目录结构
-
-```text
-├── mods/L1nkO MoD/          # Mod 清单、预览图、story_graph.json、本地化表
-├── src/Plugin/              # 原生 C# / Harmony 插件源码（Aistalt Plugin API 1.5）
-├── tools/                   # 编译同步、剧情图谱构建、发布打包与 Steam 创意工坊脚本
-└── docs/                    # 设计笔记与动画/规范文档
-```
+1. 从 [GitHub Releases](https://github.com/S1ntinel/AistalT-GO/releases) 下载模组 ZIP，或在仓库选择 **Code → Download ZIP**。
+2. 将压缩包内的 `L1nkO MoD` 文件夹复制到游戏的 `Build/Aistalt_Data/StreamingAssets/Mods/`。仓库 ZIP 中的模组文件夹位于 `mods/` 下。
+3. 启动《幼神 Demo》，打开「设置 → Mod 管理器」，勾选 **AistalT GO** 并应用。
 
 ## 许可与声明
 
-本仓库提供 **AistalT GO** 原创插件代码、剧情图谱构建脚本、本地化补丁及使用文档。文档截图来自《幼神 / Infant God》Demo，游戏画面版权归原权利人。
+本仓库提供 **AistalT GO** 游戏模组及使用文档。文档截图来自《幼神 / Infant God》Demo，游戏画面版权归原权利人。
