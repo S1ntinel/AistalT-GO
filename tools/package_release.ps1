@@ -55,7 +55,7 @@ $vdfContent = @"
     "previewfile"      "$previewPathVdf"
     "visibility"       "0"
     "title"            "AistalT GO"
-    "description"      "直播特供优化，人格名称自定义，剧情树与分支速览，多语言流程全量适配与本地化翻译。\n\n[核心功能]\n• 剧情树与分支速览（左下角开始菜单入口 / F8）：按主要人物与次要人物整理全部 806 个可玩节点，支持可拖动小地图与按当前存档进度防剧透。\n• 独立直播回放浮窗（MishioLive.exe）：跳转剧情不计入存档历史、不污染存档进度；再次跳转自动原地刷新窗口，支持 Space / Enter 步进与 ← 回退。\n• 四人格名称自定义：设置界面直接改名，实时同步全 UI 与台词。\n• 11 语言全量适配与本地化修复（含 Mod 管理器多语言描述）。\n\n---\nStreamer-focused optimizations, custom persona naming, interactive story flowchart & save-safe LiveStream replay (Space/Enter stepping), and full 11-language localization for Infant God Demo."
+    "description"      "用剧情树查看分支，独立回放剧情且不改变存档进度，自定义四个人格名称。包含直播界面优化，支持 11 种语言。\n\n[核心功能]\n• 剧情树与分支速览（左下角开始菜单入口 / F8）：按主要人物与次要人物整理全部 806 个可玩节点，支持可拖动小地图与按当前存档进度防剧透。\n• 独立直播回放浮窗（MishioLive.exe）：跳转剧情不计入存档历史、不污染存档进度；再次跳转自动原地刷新窗口，支持 Space / Enter 步进与 ← 回退。\n• 四人格名称自定义：设置界面直接改名，实时同步全 UI 与台词。\n• 11 语言全量适配与本地化修复（含 Mod 管理器多语言描述）。\n\n---\nExplore story branches with the flowchart, replay scenes without changing save progress, and rename all four personas. Includes streamer UI improvements and support for 11 languages."
     "changenote"       "v$Version initial release: Flowchart (806 nodes), save-safe MishioLive replay window with Space/Enter stepping, custom persona naming, and 11-language localization."
 }
 "@

@@ -1,9 +1,9 @@
 # AistalT GO
 
 > **《幼神 / Infant God》Demo 综合增强模组**
-> 直播特供优化 · 人格名称自定义 · 剧情树与分支速览 · 11 语言全量适配与本地化翻译
+> 用剧情树查看分支，独立回放剧情且不改变存档进度，自定义四个人格名称。包含直播界面优化，支持 11 种语言。
 >
-> *Streamer-focused optimizations, custom persona naming, interactive story flowchart & save-safe LiveStream replay, and full 11-language localization for Infant God Demo.*
+> *Explore story branches with the flowchart, replay scenes without changing save progress, and rename all four personas. Includes streamer UI improvements and support for 11 languages.*
 
 <p align="center">
   <img src="mods/L1nkO%20MoD/image.png" alt="AistalT GO Preview" width="260" />

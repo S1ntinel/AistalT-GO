@@ -275,17 +275,17 @@ namespace L1nkO.PersonaRenamer
             ["viewer_step_hint"] = new[] { "Space / Enter 步进下一句 · ← 上一句 · 点击对话框亦可继续", "Space / Enter 步進下一句 · ← 上一句 · 點擊對話框亦可繼續", "Space / Enter: Next · ←: Prev · Click dialogue to advance", "Space / Enter：次へ · ←：戻る · 会話欄クリックでも進行", "Space / Enter: 다음 · ←: 이전 · 대화창 클릭으로도 진행", "Space / Enter: далее · ←: назад · или клик по диалогу", "Space / Enter: Weiter · ←: Zurück · oder Dialog anklicken", "Space / Enter : Suiv. · ← : Préc. · ou cliquer le dialogue", "Space / Enter: Siguiente · ←: Anterior · o clic en diálogo", "Space / Enter: Avançar · ←: Voltar · ou clique no diálogo", "Space / Enter: Напред · ←: Назад · или клик върху диалога" },
             ["mod_description"] = new[]
             {
-                "直播特供优化，人格名称自定义，剧情树与分支速览，多语言流程全量适配与本地化翻译",
-                "直播特供優化，人格名稱自訂，劇情樹與分支速覽，多語言流程全量適配與在地化翻譯",
-                "Streamer-focused optimizations, custom persona naming, interactive story flowchart & branch replay, and full 11-language localization",
-                "配信向け最適化、人格名カスタム、フローチャート＆分岐プレビュー、多言語フル対応・ローカライズ翻訳",
-                "방송 특화 최적화, 인격 이름 커스텀, 스토리 트리 및 분기 미리보기, 다국어 전체 대응 및 현지화 번역",
-                "Оптимизация для стримов, настройка имён персон, сюжетное дерево и просмотр веток, полная локализация на все языки",
-                "Stream-Optimierungen, eigene Persona-Namen, Handlungsbaum & Zweigvorschau sowie vollständige Mehrsprach-Lokalisierung",
-                "Optimisations streaming, noms de personas personnalisés, arbre narratif et aperçu des branches, localisation complète",
-                "Optimización para directos, nombres de persona personalizados, árbol de historia con vista de ramas y localización completa",
-                "Otimizações para lives, nomes de persona personalizados, árvore de história com prévia de ramos e localização completa",
-                "Оптимизация за стрийм, персонални имена на персоните, сюжетно дърво с преглед на клонове и пълна локализация"
+                "用剧情树查看分支，独立回放剧情且不改变存档进度，自定义四个人格名称。包含直播界面优化，支持 11 种语言。",
+                "用劇情樹查看分支，獨立回放劇情且不改變存檔進度，自訂四個人格名稱。包含直播介面最佳化，支援 11 種語言。",
+                "Explore story branches with the flowchart, replay scenes without changing save progress, and rename all four personas. Includes streamer UI improvements and support for 11 languages.",
+                "フローチャートで分岐を確認し、セーブの進行状況を変えずにシーンを再生できます。4つの人格名を変更でき、配信向けUIの改善と11言語対応を含みます。",
+                "스토리 트리에서 분기를 확인하고 저장 진행도를 바꾸지 않고 장면을 다시 볼 수 있습니다. 네 가지 인격 이름을 변경할 수 있으며, 방송용 UI 개선과 11개 언어를 지원합니다.",
+                "Изучайте развилки сюжета, пересматривайте сцены без изменения прогресса сохранения и переименовывайте все четыре персоны. Включает улучшения интерфейса для стримов и поддержку 11 языков.",
+                "Entdecke Handlungszweige, spiele Szenen ohne Änderungen am Spielstand erneut ab und benenne alle vier Personas um. Enthält UI-Verbesserungen fürs Streaming und unterstützt 11 Sprachen.",
+                "Explorez les branches du récit, rejouez les scènes sans modifier la progression de la sauvegarde et renommez les quatre personas. Inclut des améliorations d’interface pour le streaming et prend en charge 11 langues.",
+                "Explora las ramas de la historia, vuelve a ver escenas sin cambiar el progreso guardado y cambia los nombres de las cuatro personas. Incluye mejoras de interfaz para directos y admite 11 idiomas.",
+                "Explore as ramificações da história, reveja cenas sem alterar o progresso salvo e renomeie as quatro personas. Inclui melhorias de interface para transmissões ao vivo e oferece suporte a 11 idiomas.",
+                "Разглеждайте разклоненията на сюжета, преглеждайте сцени без промяна на запазения напредък и преименувайте четирите персони. Включва подобрения на интерфейса за стрийминг и поддържа 11 езика."
             },
         };
 
