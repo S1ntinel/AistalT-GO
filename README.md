@@ -92,7 +92,7 @@ After installation, enable **AistalT GO** in **Settings → Mod Manager** and ap
 
 ### 方式二：使用 AI Agent 自动拉取与配置（推荐）
 
-如果你使用 **Claude Code / Codex / Antigravity / Cursor** 等本地 Coding Agent，可直接复制以下指令发送给 Agent，自动完成定位游戏目录、拉取最新版本、部署与完整性校验：
+如果你使用 **DSH / Claude Code / Codex / Antigravity  ** 等本地 Coding Agent，可直接复制以下指令发送给 Agent，自动完成定位游戏目录、拉取最新版本、部署与完整性校验：
 
 ```text
 请从 GitHub 仓库 https://github.com/S1ntinel/AistalT-GO 拉取最新版 AistalT GO Mod 并配置到本机《幼神 Demo》游戏目录：
