@@ -3,7 +3,7 @@
 简体中文 | [English](README.en.md)
 
 > **《幼神 / Infant God》Demo 综合增强模组**
-> 直播特供优化 · 人格名称自定义 · 剧情树与分支速览 · 独立不存档直播回放 · 11 语言全量适配与本地化翻译
+> 直播特供优化 · 人格名称自定义 · 剧情树与分支速览 · 独立不存档剧情跳转 · 11 语言全量适配与本地化翻译
 
 <p align="center">
   <img src="mods/L1nkO%20MoD/image.png" alt="AistalT GO Preview" width="260" />
