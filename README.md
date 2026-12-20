@@ -31,6 +31,40 @@ After installation, enable **AistalT GO** in **Settings → Mod Manager** and ap
 | 直播回放 / Live replay | 在剧情树选中已到达的节点，点击「独立浏览剧情」。用 `Space` / `Enter` 步进，按 `←` / `Backspace` 回退，或切换「全文模式」。回放不会推进存档。 | Select a visited node and click **Browse Scene**. Use `Space` / `Enter` to advance, `←` / `Backspace` to go back, or switch to **Full Script**. Replay leaves save progress unchanged. |
 | 人格改名 / Persona names | 打开「设置」，在「人格名称」一行修改对应头像旁的名称。点击「重置」可恢复当前语言的默认名称。 | Open **Settings** and edit the name next to the relevant portrait in **Persona Names**. Select **Reset** to restore the default names for the current language. |
 
+## 简体中文实机截图
+
+### 剧情树、分支与防剧透
+
+按 `F8` 打开剧情树。右侧切换人物或线路，点击节点后可在左侧查看立绘、台词与分支选项。中间的连线展示路线走向。
+
+![剧情树的节点详情、立绘与分支选项](docs/screenshots/zh-CN/flowchart-node-details.png)
+
+![切换到连麦人物后查看分支路线](docs/screenshots/zh-CN/flowchart-branches.png)
+
+开启「防剧透」后，尚未到达的节点以 `???` 隐藏详情。
+
+![防剧透开启后，未到达节点的详情以问号隐藏](docs/screenshots/zh-CN/flowchart-spoiler-mask.png)
+
+### 独立回放与全文模式
+
+在剧情树选中节点，点击「独立浏览剧情」打开回放窗。用 `Space` / `Enter` 逐句前进，按 `←` / `Backspace` 回退。遇到只有选项的节点时，从右侧选择分支。回放不改变当前存档进度。
+
+![独立回放窗口的角色立绘、快捷键和分支选项](docs/screenshots/zh-CN/live-replay-branches.png)
+
+点击右上方「全文模式」浏览当前场景的台词，点击「逐句模式」切回对话界面。
+
+![回放窗口的全文模式与右侧分支选项](docs/screenshots/zh-CN/live-replay-full-script.png)
+
+### 自定义人格名称
+
+打开「设置」，在「人格名称」一行修改四个头像旁的输入框。点击「重置」可恢复默认名称。
+
+![设置中的四个人格名称输入框和重置按钮](docs/screenshots/zh-CN/persona-names-settings.png)
+
+修改后的名称会同步显示在脑图等界面。
+
+![脑图的标签显示自定义人格名称](docs/screenshots/zh-CN/persona-names-in-game.png)
+
 ## 快捷键 / Hotkeys
 
 | 按键 | 作用 |
@@ -77,4 +111,4 @@ powershell -ExecutionPolicy Bypass -File .\tools\package_release.ps1
 
 ## 许可与声明
 
-本仓库仅包含 **AistalT GO** 原创插件代码、剧情图谱构建脚本与本地化补丁，不包含《幼神 / Infant God》本体受版权保护的剧本、贴图或音频资产。
+本仓库提供 **AistalT GO** 原创插件代码、剧情图谱构建脚本、本地化补丁及使用文档。文档截图来自《幼神 / Infant God》Demo，游戏画面版权归原权利人。
