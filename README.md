@@ -90,4 +90,4 @@ After installation, enable **AistalT GO** in **Settings → Mod Manager** and ap
 
 ## 许可与声明
 
-本仓库提供 **AistalT GO** 游戏模组及使用文档。文档截图来自《幼神 / Infant God》Demo，游戏画面版权归原权利人。
+本仓库中的 **AistalT GO** 原创模组代码、构建脚本与文档采用 [MIT License](LICENSE) 开源许可（包含的第三方库 `0Harmony.dll` 遵循其各自开源许可，见 `mods/L1nkO MoD/Plugins/lib/HarmonyX-LICENSE.txt`）。文档截图来自《幼神 / Infant God》Demo，游戏本体画面与资产版权归原权利人所有。

@@ -44,4 +44,8 @@ Your custom names also appear in the persona interface.
 
 ![The persona interface showing the custom Technology name](docs/screenshots/en/persona-names-in-game.png)
 
-The screenshots are from *Infant God Demo*. The game visuals belong to their respective rights holders.
+## License & Notice
+
+Original code, scripts, and documentation of **AistalT GO** in this repository are licensed under the [MIT License](LICENSE). Bundled third-party library `0Harmony.dll` remains under its own license (`mods/L1nkO MoD/Plugins/lib/HarmonyX-LICENSE.txt`).
+
+The screenshots are from *Infant God Demo*. The game visuals and base game assets belong to their respective rights holders.
